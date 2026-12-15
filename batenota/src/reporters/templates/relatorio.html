@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BateNota — Relatório de Conciliação de NF-e</title>
+  <style>
+    :root {
+      --navy: #0F172A;
+      --indigo: #4F46E5;
+      --emerald: #059669;
+      --amber: #D97706;
+      --coral: #DC2626;
+      --muted: #475569;
+      --line: #E2E8F0;
+      --paper: #F8FAFC;
+      --card: #FFFFFF;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Calibri, Arial, sans-serif;
+      color: var(--navy);
+      background: var(--paper);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 28px 32px 22px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    header p { margin: 0; color: #CBD5E1; }
+    main { padding: 24px 32px 48px; max-width: 1180px; margin: 0 auto; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--indigo);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card.navy { border-top-color: var(--navy); }
+    .card.emerald { border-top-color: var(--emerald); }
+    .card.amber { border-top-color: var(--amber); }
+    .card.coral { border-top-color: var(--coral); }
+    .card .rotulo {
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .card .valor {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    h2 { font-size: 1.15rem; margin: 32px 0 6px; }
+    .intro { margin: 0 0 12px; color: var(--muted); }
+    .tabela-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.84rem; }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--navy); color: #fff; font-weight: 650; }
+    td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    td.motivo { min-width: 220px; }
+    tr:last-child td { border-bottom: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .badge-DIVERGENCIA_VALOR { background: #FEF3C7; color: #92400E; }
+    .badge-DUPLICADA_OU_INVALIDA { background: #FEE2E2; color: #991B1B; }
+    .badge-SEM_CORRESPONDENCIA { background: #E0E7FF; color: #3730A3; }
+    .badge-CONCILIADA { background: #D1FAE5; color: #065F46; }
+    .vazio { color: var(--muted); font-style: italic; }
+    footer {
+      margin-top: 36px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    @page { margin: 14mm; }
+    @media print {
+      body { background: #fff; }
+      header, th, .badge, .card {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      main { padding: 12px 0 0; max-width: none; }
+      .card, tr { break-inside: avoid; }
+      header { padding: 12px 0; }
+      table { font-size: 9pt; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BateNota — Relatório de Conciliação de NF-e</h1>
+    <p>Lote {{ resumo.lote }} · {{ executado_em }}</p>
+  </header>
+  <main>
+    <section class="kpis" aria-label="Indicadores do lote">
+      <article class="card navy">
+        <div class="rotulo">Total Itens</div>
+        <div class="valor">{{ resumo.total_itens }}</div>
+      </article>
+      <article class="card emerald">
+        <div class="rotulo">Conciliadas</div>
+        <div class="valor">{{ resumo.total_conciliadas }}</div>
+      </article>
+      <article class="card coral">
+        <div class="rotulo">Pendências (total)</div>
+        <div class="valor">{{ total_pendencias }}</div>
+      </article>
+      <article class="card amber">
+        <div class="rotulo">Divergência Valor</div>
+        <div class="valor">{{ resumo.total_divergencia_valor }}</div>
+      </article>
+      <article class="card coral">
+        <div class="rotulo">Duplicadas/XML Inválido</div>
+        <div class="valor">{{ resumo.total_duplicadas_ou_invalidas }}</div>
+      </article>
+      <article class="card">
+        <div class="rotulo">Sem Correspondência</div>
+        <div class="valor">{{ resumo.total_sem_correspondencia }}</div>
+      </article>
+      <article class="card navy">
+        <div class="rotulo">Valor Total XML</div>
+        <div class="valor">{{ resumo.valor_total_xml | money }}</div>
+      </article>
+      <article class="card navy">
+        <div class="rotulo">Valor Total Financeiro</div>
+        <div class="valor">{{ resumo.valor_total_financeiro | money }}</div>
+      </article>
+      <article class="card emerald">
+        <div class="rotulo">Valor Total Conciliado</div>
+        <div class="valor">{{ resumo.valor_total_conciliado | money }}</div>
+      </article>
+    </section>
+
+    <section>
+      <h2>Pendências (Ação Necessária)</h2>
+      <p class="intro">Itens que não fecharam como conciliados e pedem revisão.</p>
+      {% if pendencias %}
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Origem</th>
+              <th class="num">Nº NF</th>
+              <th class="num">Série</th>
+              <th>Fornecedor</th>
+              <th>CNPJ Emitente</th>
+              <th>Data Ref.</th>
+              <th class="num">Valor XML</th>
+              <th class="num">Valor Financeiro</th>
+              <th class="num">Diferença</th>
+              <th>Arquivo XML</th>
+              <th>ID Lançamento</th>
+              <th>Motivo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in pendencias %}
+            <tr>
+              <td><span class="badge badge-{{ item.status.value }}">{{ rotulos_status[item.status.value] }}</span></td>
+              <td>{{ rotulos_origem[item.origem] }}</td>
+              <td class="num">{% if item.numero_nf is not none %}{{ item.numero_nf }}{% else %}—{% endif %}</td>
+              <td class="num">{% if item.serie is not none %}{{ item.serie }}{% else %}—{% endif %}</td>
+              <td>{{ item.fornecedor or "—" }}</td>
+              <td>{{ item.cnpj_emitente or "—" }}</td>
+              <td>{{ item.data_referencia | data_br }}</td>
+              <td class="num">{{ item.valor_xml | money }}</td>
+              <td class="num">{{ item.valor_financeiro | money }}</td>
+              <td class="num">{{ item.diferenca_valor | money }}</td>
+              <td>{{ item.arquivo_xml or "—" }}</td>
+              <td>{{ item.id_lancamento or "—" }}</td>
+              <td class="motivo">{{ item.motivo }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="vazio">Nenhuma pendência neste lote.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>Conciliadas</h2>
+      <p class="intro">Notas cujo valor fechou com o lançamento financeiro dentro da tolerância.</p>
+      {% if conciliadas %}
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Origem</th>
+              <th class="num">Nº NF</th>
+              <th class="num">Série</th>
+              <th>Fornecedor</th>
+              <th>CNPJ Emitente</th>
+              <th>Data Ref.</th>
+              <th class="num">Valor XML</th>
+              <th class="num">Valor Financeiro</th>
+              <th class="num">Diferença</th>
+              <th>Arquivo XML</th>
+              <th>ID Lançamento</th>
+              <th>Motivo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in conciliadas %}
+            <tr>
+              <td><span class="badge badge-{{ item.status.value }}">{{ rotulos_status[item.status.value] }}</span></td>
+              <td>{{ rotulos_origem[item.origem] }}</td>
+              <td class="num">{% if item.numero_nf is not none %}{{ item.numero_nf }}{% else %}—{% endif %}</td>
+              <td class="num">{% if item.serie is not none %}{{ item.serie }}{% else %}—{% endif %}</td>
+              <td>{{ item.fornecedor or "—" }}</td>
+              <td>{{ item.cnpj_emitente or "—" }}</td>
+              <td>{{ item.data_referencia | data_br }}</td>
+              <td class="num">{{ item.valor_xml | money }}</td>
+              <td class="num">{{ item.valor_financeiro | money }}</td>
+              <td class="num">{{ item.diferenca_valor | money }}</td>
+              <td>{{ item.arquivo_xml or "—" }}</td>
+              <td>{{ item.id_lancamento or "—" }}</td>
+              <td class="motivo">{{ item.motivo }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="vazio">Nenhum item conciliado neste lote.</p>
+      {% endif %}
+    </section>
+
+    <footer>
+      Uso interno. Este arquivo reúne só o mínimo operacional da conciliação
+      (número da nota, CNPJ do emitente, fornecedor e valores) e não inclui a
+      chave de acesso. Trate o relatório conforme a LGPD e não o encaminhe
+      fora da equipe responsável.
+    </footer>
+  </main>
+</body>
+</html>

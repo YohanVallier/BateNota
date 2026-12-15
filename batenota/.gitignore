@@ -1,0 +1,24 @@
+# Ambiente Python e caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Segurança: segredos e variáveis locais (NUNCA versionar)
+.env
+.env.*
+!.env.example
+
+# Dados fiscais locais, saídas geradas e banco SQLite (LGPD e sigilo fiscal)
+*.db
+*.sqlite3
+data/input/*
+!data/input/.gitkeep
+data/output/*
+!data/output/.gitkeep
+
+# Logs locais e arquivos de IDE
+*.log
+.vscode/
+.idea/

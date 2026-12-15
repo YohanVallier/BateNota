@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe Id="NFe35261120000002000198550010000010121080140281" versao="4.00">
+      <ide>
+        <cUF>35</cUF>
+        <cNF>08014028</cNF>
+        <natOp>VENDA DE MERCADORIA SINTETICA</natOp>
+        <mod>55</mod>
+        <serie>1</serie>
+        <nNF>1012</nNF>
+        <dhEmi>2026-11-12T10:30:00-03:00</dhEmi>
+        <tpNF>1</tpNF>
+      </ide>
+      <emit>
+        <CNPJ>20000002000198</CNPJ>
+        <xNome>PAPELARIA SINTETICA BETA S/A</xNome>
+      </emit>
+      <dest>
+        <CNPJ>11222333000181</CNPJ>
+        <xNome>COMERCIO EXEMPLO HORIZONTE LTDA</xNome>
+      </dest>
+      <total>
+        <ICMSTot>
+          <vProd>2190.60</vProd>
+          <vNF>2190.60</vNF>
+        </ICMSTot>
+      </total>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00">
+    <infProt>
+      <chNFe>35261120000002000198550010000010121080140281</chNFe>
+      <cStat>100</cStat>
+      <xMotivo>Autorizado o uso da NF-e (DADO SINTETICO DE TESTE)</xMotivo>
+    </infProt>
+  </protNFe>
+</nfeProc>

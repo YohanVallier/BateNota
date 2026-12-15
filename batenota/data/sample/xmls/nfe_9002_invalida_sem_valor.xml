@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe Id="NFe35261160000006000190550010000090021712868381" versao="4.00">
+      <ide>
+        <mod>55</mod>
+        <serie>1</serie>
+        <nNF>9002</nNF>
+        <dhEmi>2026-11-22T14:00:00-03:00</dhEmi>
+      </ide>
+      <emit>
+        <CNPJ>60000006000190</CNPJ>
+        <xNome>FORNECEDOR EXEMPLO INCOMPLETO LTDA</xNome>
+      </emit>
+      <dest>
+        <CNPJ>11222333000181</CNPJ>
+        <xNome>COMERCIO EXEMPLO HORIZONTE LTDA</xNome>
+      </dest>
+      <total>
+        <ICMSTot>
+          <vProd>500.00</vProd>
+        </ICMSTot>
+      </total>
+    </infNFe>
+  </NFe>
+</nfeProc>

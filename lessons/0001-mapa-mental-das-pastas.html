@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lição 0001 — Mapa mental das pastas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../assets/course.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="lesson-head">
+        <p class="eyebrow">Lição 0001 · O que a IA não substitui</p>
+        <h1>Mapa mental das pastas</h1>
+        <p class="lede">
+          Um único skill: olhar o BateNota e saber
+          <em>quem é dono de quê</em> — sem abrir cada arquivo.
+        </p>
+      </header>
+
+      <main>
+        <h2>Por que isso não dá para delegar</h2>
+        <p>
+          A IA escreve trechos persuasivos. O que ela
+          <strong>não</strong> carrega por você é o mapa: a imagem do sistema
+          inteiro na sua cabeça. Sem mapa, um bug “bonito” na pasta errada
+          passa. Com mapa, você pergunta:
+          <em>“por que regra de negócio foi parar no relatório?”</em>
+        </p>
+        <p>
+          Fontes sérias batem nisso: primeiro
+          <a
+            href="https://code-reading.org/how-to-read-large-codebases/"
+            rel="noopener"
+            >mapear pastas e um fluxo</a
+          >, não ler arquivo por arquivo; e o humano — não o modelo — decide se
+          o sistema faz o que o negócio precisa
+          (<a
+            href="https://queue.acm.org/doi/fullHtml/10.1145/3834784"
+            rel="noopener"
+            >ACM Queue</a
+          >).
+        </p>
+
+        <h2>O que o BateNota faz (em uma frase)</h2>
+        <p>
+          Cruza <strong>NF-e (XML)</strong> com
+          <strong>lançamentos financeiros</strong> e produz resultado +
+          relatório. Tudo o mais (pastas, modelos, testes) existe para servir
+          esse cruzamento.
+        </p>
+
+        <h2>O mapa (decorar a função, não o código)</h2>
+        <div class="flow">entrada (XML / CSV)
+    ↓
+parsers/     → traduz arquivo → models/
+    ↓
+services/    → cruza (conciliação)
+    ↓
+storage/     → guarda histórico
+reporters/   → Excel / HTML</div>
+
+        <table class="map">
+          <thead>
+            <tr>
+              <th>Pasta</th>
+              <th>Pergunta que ela responde</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>models/</td>
+              <td>Como um dado válido se parece <em>dentro</em> do sistema?</td>
+            </tr>
+            <tr>
+              <td>parsers/</td>
+              <td>Como arquivo externo vira esse modelo?</td>
+            </tr>
+            <tr>
+              <td>services/</td>
+              <td>As regras de negócio (bateu? divergiu? duplicou?)</td>
+            </tr>
+            <tr>
+              <td>storage/</td>
+              <td>O que precisamos lembrar depois?</td>
+            </tr>
+            <tr>
+              <td>reporters/</td>
+              <td>Como mostrar o resultado para humano?</td>
+            </tr>
+            <tr>
+              <td>config.py</td>
+              <td>Onde estão pastas, tolerância, log, ambiente?</td>
+            </tr>
+            <tr>
+              <td>tests/</td>
+              <td>O que “certo” significa, de forma checável?</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Regra de ouro</strong>
+          Se a IA mudar comportamento de conciliação, você procura em
+          <code>services/</code> (e nos <code>tests/</code> do conciliador) —
+          não em <code>reporters/</code>. Pastas são contratos de
+          responsabilidade. Detalhe alinhado a
+          <a
+            href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture"
+            rel="noopener"
+            >Clean Architecture</a
+          >: políticas no centro, detalhes (arquivo, banco, Excel) na borda.
+        </div>
+
+        <p>
+          Folha para imprimir / consultar:
+          <a href="../reference/mapa-pastas-batenota.html"
+            >referência do mapa de pastas</a
+          >.
+        </p>
+
+        <h2>Prática (recuperação ativa)</h2>
+        <p>
+          Feche os olhos um segundo. Tente lembrar a tabela. Depois responda —
+          sem “feeling”, só com o mapa.
+        </p>
+
+        <section class="quiz" data-quiz aria-label="Quiz do mapa">
+          <h3>Quiz — 4 perguntas</h3>
+
+          <div class="q" data-answer="1">
+            <p class="prompt">
+              1. Onde deve morar a regra “cruzar NF-e com financeiro”?
+            </p>
+            <label
+              ><input type="radio" name="q1" value="0" /> Converte XML e
+              CSV</label
+            >
+            <label
+              ><input type="radio" name="q1" value="1" /> Decide o
+              cruzamento</label
+            >
+            <label
+              ><input type="radio" name="q1" value="2" /> Persiste no
+              SQLite</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <div class="q" data-answer="0">
+            <p class="prompt">
+              2. A IA colocou validação de CNPJ em
+              <code>reporters/</code>. Qual crítica está certa?
+            </p>
+            <label
+              ><input type="radio" name="q2" value="0" /> Relatório não valida
+              esses dados</label
+            >
+            <label
+              ><input type="radio" name="q2" value="1" /> Excel nunca recebe
+              esses dados</label
+            >
+            <label
+              ><input type="radio" name="q2" value="2" /> CNPJ só existe nesses
+              dados</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <div class="q" data-answer="2">
+            <p class="prompt">
+              3. Primeiro passo ao abrir um projeto (método Code Reading)?
+            </p>
+            <label
+              ><input type="radio" name="q3" value="0" /> Memorizar sintaxe de
+              cada lib</label
+            >
+            <label
+              ><input type="radio" name="q3" value="1" /> Ler tudo em ordem
+              alfabética</label
+            >
+            <label
+              ><input type="radio" name="q3" value="2" /> Mapear pastas e fluxo
+              real</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <div class="q" data-answer="0">
+            <p class="prompt">
+              4. Por que este skill continua sendo seu, mesmo com IA boa?
+            </p>
+            <label
+              ><input type="radio" name="q4" value="0" /> Só humanos julgam a
+              intenção</label
+            >
+            <label
+              ><input type="radio" name="q4" value="1" /> Só testes aprovam
+              qualquer patch</label
+            >
+            <label
+              ><input type="radio" name="q4" value="2" /> Só pastas importam no
+              deploy</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <button type="button" class="check">Conferir respostas</button>
+          <p class="score" aria-live="polite"></p>
+        </section>
+
+        <h2>Vitória tangível de hoje</h2>
+        <p>
+          Você já pode abrir o Explorer do projeto e, pasta a pasta, dizer a
+          <em>função</em> dela. Isso é o chão para a próxima lição: seguir
+          <strong>um</strong> fluxo real (XML → resultado) e achar onde a IA
+          costuma errar.
+        </p>
+
+        <h2>Fonte primária (ler / assistir)</h2>
+        <p>
+          <a
+            href="https://code-reading.org/how-to-read-large-codebases/"
+            rel="noopener"
+            >How to Read Large Codebases — Code Reading</a
+          >
+          — foque nas seções “Build a map” e “Do not start by reading every
+          file”. É o método desta lição, dito pela fonte.
+        </p>
+      </main>
+
+      <footer class="lesson-foot">
+        <p>
+          Dúvida? Pergunte ao agente-professor neste chat — esclarecimento faz
+          parte do curso.
+        </p>
+        <p>
+          Missão:
+          <a href="../MISSION.md">MISSION.md</a>
+          · Recursos:
+          <a href="../RESOURCES.md">RESOURCES.md</a>
+          · Referência:
+          <a href="../reference/mapa-pastas-batenota.html">mapa de pastas</a>
+        </p>
+      </footer>
+    </div>
+    <script src="../assets/quiz.js"></script>
+  </body>
+</html>

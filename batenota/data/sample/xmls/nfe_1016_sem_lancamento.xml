@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe Id="NFe35261150000005000192550010000010161080457040" versao="4.00">
+      <ide>
+        <cUF>35</cUF>
+        <cNF>08045704</cNF>
+        <natOp>VENDA DE MERCADORIA SINTETICA</natOp>
+        <mod>55</mod>
+        <serie>1</serie>
+        <nNF>1016</nNF>
+        <dhEmi>2026-11-20T10:30:00-03:00</dhEmi>
+        <tpNF>1</tpNF>
+      </ide>
+      <emit>
+        <CNPJ>50000005000192</CNPJ>
+        <xNome>ATACADO SINTETICO EPSILON LTDA</xNome>
+      </emit>
+      <dest>
+        <CNPJ>11222333000181</CNPJ>
+        <xNome>COMERCIO EXEMPLO HORIZONTE LTDA</xNome>
+      </dest>
+      <total>
+        <ICMSTot>
+          <vProd>1980.00</vProd>
+          <vNF>1980.00</vNF>
+        </ICMSTot>
+      </total>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00">
+    <infProt>
+      <chNFe>35261150000005000192550010000010161080457040</chNFe>
+      <cStat>100</cStat>
+      <xMotivo>Autorizado o uso da NF-e (DADO SINTETICO DE TESTE)</xMotivo>
+    </infProt>
+  </protNFe>
+</nfeProc>

@@ -1,0 +1,443 @@
+{
+  "name": "BateNota — Conciliação Fiscal NF-e",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "batenota-node-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 17,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "batenota-node-schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        320
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-lote",
+              "name": "lote",
+              "value": "sample",
+              "type": "string"
+            },
+            {
+              "id": "assign-gerar-relatorios",
+              "name": "gerar_relatorios",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "assign-persistir",
+              "name": "persistir",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "assign-api-base-url",
+              "name": "api_base_url",
+              "value": "http://127.0.0.1:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "batenota-node-definir-lote",
+      "name": "Definir Lote",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -140,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.api_base_url }}/conciliar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lote: $json.lote, gerar_relatorios: $json.gerar_relatorios, persistir: $json.persistir }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "batenota-node-http-conciliar",
+      "name": "Chamar API BateNota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        120,
+        220
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tem-pendencias",
+              "leftValue": "={{ Array.isArray($json.pendencias) ? $json.pendencias.length : ($json.kpis.total_divergencia_valor + $json.kpis.total_duplicadas_ou_invalidas + $json.kpis.total_sem_correspondencia) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "batenota-node-if-pendencias",
+      "name": "Tem Pendências?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Explode o array `pendencias` (to_alerta_minimo) em 1 item por linha,\n// preservando apenas metadados operacionais permitidos pela LGPD.\nconst itensSaida = [];\n\nfor (const item of $input.all()) {\n  const resposta = item.json || {};\n  const pendencias = Array.isArray(resposta.pendencias) ? resposta.pendencias : [];\n\n  for (const pendencia of pendencias) {\n    itensSaida.push({\n      json: {\n        executado_em: resposta.executado_em ?? null,\n        lote: resposta.lote ?? null,\n        status: pendencia.status ?? null,\n        origem: pendencia.origem ?? null,\n        numero_nf: pendencia.numero_nf ?? null,\n        fornecedor: pendencia.fornecedor ?? null,\n        valor_xml: pendencia.valor_xml ?? null,\n        valor_financeiro: pendencia.valor_financeiro ?? null,\n        diferenca_valor: pendencia.diferenca_valor ?? null,\n        arquivo_xml: pendencia.arquivo_xml ?? null,\n        id_lancamento: pendencia.id_lancamento ?? null,\n        motivo: pendencia.motivo ?? null,\n      },\n    });\n  }\n}\n\nreturn itensSaida;"
+      },
+      "id": "batenota-node-explodir-pendencias",
+      "name": "Explodir Pendências",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "SEU_SPREADSHEET_ID_AQUI",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Pendencias",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "executado_em": "={{ $json.executado_em }}",
+            "lote": "={{ $json.lote }}",
+            "status": "={{ $json.status }}",
+            "origem": "={{ $json.origem }}",
+            "numero_nf": "={{ $json.numero_nf }}",
+            "fornecedor": "={{ $json.fornecedor }}",
+            "valor_xml": "={{ $json.valor_xml }}",
+            "valor_financeiro": "={{ $json.valor_financeiro }}",
+            "diferenca_valor": "={{ $json.diferenca_valor }}",
+            "arquivo_xml": "={{ $json.arquivo_xml }}",
+            "id_lancamento": "={{ $json.id_lancamento }}",
+            "motivo": "={{ $json.motivo }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "executado_em",
+              "displayName": "executado_em",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lote",
+              "displayName": "lote",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "origem",
+              "displayName": "origem",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "numero_nf",
+              "displayName": "numero_nf",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fornecedor",
+              "displayName": "fornecedor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "valor_xml",
+              "displayName": "valor_xml",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "valor_financeiro",
+              "displayName": "valor_financeiro",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "diferenca_valor",
+              "displayName": "diferenca_valor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "arquivo_xml",
+              "displayName": "arquivo_xml",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "id_lancamento",
+              "displayName": "id_lancamento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "motivo",
+              "displayName": "motivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "batenota-node-google-sheets",
+      "name": "Registrar Pendências (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        920,
+        60
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets (Configurar)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "SEU_CHAT_ID_AQUI",
+        "text": "=📊 BateNota — Resumo Gerencial da Conciliação\n\nLote: {{ $json.lote }}\nExecutado em: {{ $json.executado_em }}\n\n• Total de itens: {{ $json.kpis.total_itens }}\n• Conciliadas: {{ $json.kpis.total_conciliadas }}\n• Pendências: {{ Array.isArray($json.pendencias) ? $json.pendencias.length : ($json.kpis.total_divergencia_valor + $json.kpis.total_duplicadas_ou_invalidas + $json.kpis.total_sem_correspondencia) }}\n  - Divergência de valor: {{ $json.kpis.total_divergencia_valor }}\n  - Duplicadas ou inválidas: {{ $json.kpis.total_duplicadas_ou_invalidas }}\n  - Sem correspondência: {{ $json.kpis.total_sem_correspondencia }}\n\n💰 Valor total conciliado: R$ {{ $json.kpis.valor_total_conciliado }}\n📄 Relatórios locais: {{ $json.arquivos_gerados?.caminho_excel ? 'Gerados em data/output/' : 'Não solicitados' }}",
+        "additionalFields": {}
+      },
+      "id": "batenota-node-telegram-resumo",
+      "name": "Telegram — Resumo Gerencial",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        400,
+        320
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Bot (Configurar)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "SEU_CHAT_ID_AQUI",
+        "text": "=🚨 BateNota — Alerta de Falha Técnica\n\nFalha ao executar conciliação na API local.\n• Lote solicitado: {{ $('Definir Lote').item.json.lote }}\n• Endpoint: {{ $('Definir Lote').item.json.api_base_url }}/conciliar\n• Código HTTP: {{ $json.error?.status || $json.statusCode || 'sem resposta' }}\n• Erro técnico: {{ $json.error?.message || $json.message || 'Falha de conexão com a API local do BateNota.' }}\n\nVerifique se o servidor FastAPI local está em execução e se a pasta do lote existe.",
+        "additionalFields": {}
+      },
+      "id": "batenota-node-telegram-erro",
+      "name": "Alerta de Falha Técnica",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        400,
+        520
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Bot (Configurar)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Definir Lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Definir Lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Definir Lote": {
+      "main": [
+        [
+          {
+            "node": "Chamar API BateNota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chamar API BateNota": {
+      "main": [
+        [
+          {
+            "node": "Tem Pendências?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram — Resumo Gerencial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alerta de Falha Técnica",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem Pendências?": {
+      "main": [
+        [
+          {
+            "node": "Explodir Pendências",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Explodir Pendências": {
+      "main": [
+        [
+          {
+            "node": "Registrar Pendências (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

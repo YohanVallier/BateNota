@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Referência — Mapa de pastas do BateNota</title>
+    <link rel="stylesheet" href="../assets/course.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="lesson-head">
+        <p class="eyebrow">Referência · BateNota</p>
+        <h1>Mapa de pastas</h1>
+        <p class="lede">
+          Folha rápida: o que cada pasta <em>dona</em> e o que ela
+          <em>não</em> deve fazer. Use antes de aceitar código da IA.
+        </p>
+      </header>
+
+      <main>
+        <div class="flow">XML / CSV
+   → parsers
+   → models
+   → services (conciliação)
+   → storage + reporters</div>
+
+        <table class="map">
+          <thead>
+            <tr>
+              <th>Pasta</th>
+              <th>Dona de</th>
+              <th>Não deve</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>models/</td>
+              <td>Formato interno válido (nota, lançamento, resultado)</td>
+              <td>Ler arquivo, gravar banco, montar Excel</td>
+            </tr>
+            <tr>
+              <td>parsers/</td>
+              <td>Traduzir XML/CSV → models</td>
+              <td>Decidir se bateu ou divergiu</td>
+            </tr>
+            <tr>
+              <td>services/</td>
+              <td>Regra de negócio (cruzar NF-e × financeiro)</td>
+              <td>Detalhe de XML bruto ou layout de relatório</td>
+            </tr>
+            <tr>
+              <td>storage/</td>
+              <td>Persistir histórico (SQLite)</td>
+              <td>Inventar regra de conciliação</td>
+            </tr>
+            <tr>
+              <td>reporters/</td>
+              <td>Exportar resultado (Excel/HTML)</td>
+              <td>Alterar o significado do cruzamento</td>
+            </tr>
+            <tr>
+              <td>config.py</td>
+              <td>Ambiente, pastas, tolerância, logging</td>
+              <td>Lógica de casamento de notas</td>
+            </tr>
+            <tr>
+              <td>tests/</td>
+              <td>Prova do comportamento esperado</td>
+              <td>Ser a única “documentação” que você nunca lê</td>
+            </tr>
+            <tr>
+              <td>data/</td>
+              <td>Entrada, saída, amostras</td>
+              <td>Código</td>
+            </tr>
+            <tr>
+              <td>scripts/</td>
+              <td>Utilitários (ex.: dados sintéticos)</td>
+              <td>Substituir o núcleo do produto</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="note">
+          Ligada à
+          <a href="../lessons/0001-mapa-mental-das-pastas.html">lição 0001</a>.
+          Glossário vivo: se a IA colocar regra de negócio em
+          <code>reporters/</code>, o mapa grita.
+        </p>
+      </main>
+    </div>
+  </body>
+</html>

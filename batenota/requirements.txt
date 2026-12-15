@@ -1,0 +1,19 @@
+# Dependências acumuladas até o Módulo 3.9 (BateNota)
+# Faixas compatíveis com versões de referência testadas em Python 3.12.
+# Após testar todos os módulos, fixe as versões exatas com: pip freeze > requirements.lock.txt
+
+python-dotenv>=1.0.0,<2.0.0   # Ref: 1.0.1 — carregamento seguro de variáveis do .env
+pytest>=8.0.0,<9.0.0          # Ref: 8.3.x — execução de testes automatizados
+pydantic>=2.7.0,<3.0.0        # Ref: 2.10.x — modelagem POO, validação tipada e JSON
+# lxml 5.4 (teto <6 pedido no plano) não publica wheel cp314 e não dá para
+# compilar aqui: faltam libxml2-dev/libxslt-dev e o apt do host foi bloqueado.
+# Em Python <3.14 permanece a faixa 5.x. Em 3.14 o wheel instalável é o 6.x,
+# que ainda aceita resolve_entities/no_network/load_dtd/huge_tree.
+lxml>=5.2.0,<6.0.0 ; python_version < "3.14"   # Ref: 5.3.x — parser XML restrito (sem rede, sem XXE)
+lxml>=6.0.0,<7.0.0 ; python_version >= "3.14"  # Ref: 6.2.x — mesmos flags do XMLParser, wheel cp314
+pandas>=2.2.0,<3.0.0          # Ref: 2.2.x — leitura de CSV/XLSX com colunas em texto
+openpyxl>=3.1.0,<4.0.0        # Ref: 3.1.x — engine de planilhas .xlsx para o pandas
+Jinja2>=3.1.0,<4.0.0          # Ref: 3.1.x — relatório HTML com autoescape
+fastapi>=0.115.0,<1.0.0       # Ref: 0.115.x — API HTTP local integrada ao Pydantic
+uvicorn>=0.30.0,<1.0.0        # Ref: 0.32.x — servidor ASGI local
+httpx>=0.27.0,<1.0.0          # Ref: 0.27.x — cliente HTTP exigido pelo TestClient do FastAPI
