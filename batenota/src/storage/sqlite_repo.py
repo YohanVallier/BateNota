@@ -1,12 +1,18 @@
 """Persistência e auditoria operacional em SQLite.
+Operational persistence and auditing in SQLite.
 
 Guarda o resumo de cada lote e as chaves de NF-e já vistas, para o
 conciliador não reprocessar a mesma nota. Valores monetários ficam em
 TEXT (string de Decimal): SQLite REAL é ponto flutuante e perde centavos.
+Stores each batch summary and previously seen NF-e access keys so the
+reconciler does not reprocess the same invoice. Monetary values are stored
+as TEXT (Decimal strings): SQLite REAL uses floating point and loses cents.
 
 LGPD: só entram campos operacionais (lote, contadores, chave, CNPJ do
 emitente, número, série, valor e carimbos de tempo). Nome, endereço e
 outros dados pessoais não são gravados.
+LGPD: only operational fields are stored (batch, counters, access key,
+issuer CNPJ, number, series, amount, and timestamps). Personal data is omitted.
 """
 
 from __future__ import annotations
@@ -19,16 +25,18 @@ from pathlib import Path
 from typing import Any
 
 from src.config import settings
-from src.models.nfe import NotaFiscal
-from src.models.resultado import ResumoLote
+from src.models.nfe import Invoice
+from src.models.result import BatchSummary
 
 logger = logging.getLogger("batenota.storage.sqlite")
 
 # SQLite limita variáveis por statement (SQLITE_MAX_VARIABLE_NUMBER).
 # 500 fica folgado abaixo do teto usual (999) e evita um IN gigante.
-_TAMANHO_BLOCO_CHAVES = 500
+# SQLite limits variables per statement (SQLITE_MAX_VARIABLE_NUMBER).
+# 500 stays comfortably below the usual limit (999) and avoids huge IN clauses.
+_KEY_CHUNK_SIZE = 500
 
-_SQL_CRIAR_EXECUCOES = """
+_SQL_CREATE_RUNS = """
 CREATE TABLE IF NOT EXISTS execucoes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     lote TEXT NOT NULL,
@@ -44,7 +52,7 @@ CREATE TABLE IF NOT EXISTS execucoes (
 )
 """
 
-_SQL_CRIAR_CHAVES = """
+_SQL_CREATE_KEYS = """
 CREATE TABLE IF NOT EXISTS chaves_processadas (
     chave_acesso TEXT PRIMARY KEY,
     numero_nf INTEGER NOT NULL,
@@ -57,156 +65,173 @@ CREATE TABLE IF NOT EXISTS chaves_processadas (
 )
 """
 
-_SQL_INDICE_EXECUCAO = """
+_SQL_INDEX_RUN = """
 CREATE INDEX IF NOT EXISTS idx_chaves_processadas_execucao_id
 ON chaves_processadas (execucao_id)
 """
 
-_SQL_INDICE_LOTE = """
+_SQL_INDEX_BATCH = """
 CREATE INDEX IF NOT EXISTS idx_chaves_processadas_primeiro_lote
 ON chaves_processadas (primeiro_lote)
 """
 
 
-def _texto_decimal(valor: Decimal) -> str:
-    """Serializa Decimal sem perder casas. Nunca usar float/REAL."""
-    return str(valor)
+def _decimal_text(value: Decimal) -> str:
+    """Serializa Decimal sem perder casas. Nunca usar float/REAL.
+    Serializes Decimal without losing precision. Never use float/REAL.
+    """
+    return str(value)
 
 
 class SqliteRepository:
     """Histórico local de execuções e chaves de NF-e já processadas.
+    Local history of runs and previously processed NF-e access keys.
 
     Aceita um arquivo `.db` (cria a pasta pai se faltar) ou `":memory:"`
     para testes. No modo memória a conexão fica aberta até `close()`:
     cada `sqlite3.connect(":memory:")` novo nasceria vazio.
+    Accepts a `.db` file (creates parent dir if needed) or `":memory:"`
+    for tests. In memory mode the connection stays open until `close()`.
     """
 
     def __init__(self, db_path: Path | str | None = None) -> None:
         if db_path is None:
-            destino: Path | str = settings.sqlite_db_path
+            target: Path | str = settings.sqlite_db_path
         else:
-            destino = db_path
+            target = db_path
 
-        self._em_memoria = str(destino) == ":memory:"
-        self._db_path: Path | str = destino
+        self._in_memory = str(target) == ":memory:"
+        self._db_path: Path | str = target
         self._conn: sqlite3.Connection | None = None
 
         try:
-            self._conectar()
-            self.inicializar_banco()
+            self._connect()
+            self.initialize_db()
         except Exception:
             self.close()
             raise
 
-    def _conectar(self) -> None:
-        """Abre a conexão e liga integridade referencial."""
-        if self._em_memoria:
-            alvo = ":memory:"
+    def _connect(self) -> None:
+        """Abre a conexão e liga integridade referencial.
+        Opens the SQLite connection and enables foreign key integrity.
+        """
+        if self._in_memory:
+            target = ":memory:"
         else:
-            caminho = Path(self._db_path)
-            caminho.parent.mkdir(parents=True, exist_ok=True)
-            alvo = str(caminho)
+            path = Path(self._db_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            target = str(path)
 
-        conexao: sqlite3.Connection | None = None
+        connection: sqlite3.Connection | None = None
         try:
-            conexao = sqlite3.connect(alvo)
-            conexao.row_factory = sqlite3.Row
-            conexao.execute("PRAGMA foreign_keys = ON;")
+            connection = sqlite3.connect(target)
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys = ON;")
         except sqlite3.Error:
-            if conexao is not None:
-                conexao.close()
-            logger.exception("Falha ao abrir o banco SQLite em %s.", alvo)
+            if connection is not None:
+                connection.close()
+            logger.exception("Falha ao abrir o banco SQLite em %s.", target)
             raise
 
-        self._conn = conexao
+        self._conn = connection
 
-    def _exigir_conexao(self) -> sqlite3.Connection:
+    def _require_conn(self) -> sqlite3.Connection:
         if self._conn is None:
             raise RuntimeError("Conexão SQLite já encerrada.")
         return self._conn
 
-    def inicializar_banco(self) -> None:
-        """Cria tabelas e índices se ainda não existirem."""
-        conn = self._exigir_conexao()
+    def initialize_db(self) -> None:
+        """Cria tabelas e índices se ainda não existirem.
+        Creates tables and indexes if they do not exist yet.
+        """
+        conn = self._require_conn()
         try:
-            conn.execute(_SQL_CRIAR_EXECUCOES)
-            conn.execute(_SQL_CRIAR_CHAVES)
-            conn.execute(_SQL_INDICE_EXECUCAO)
-            conn.execute(_SQL_INDICE_LOTE)
+            conn.execute(_SQL_CREATE_RUNS)
+            conn.execute(_SQL_CREATE_KEYS)
+            conn.execute(_SQL_INDEX_RUN)
+            conn.execute(_SQL_INDEX_BATCH)
             conn.commit()
         except sqlite3.Error:
             logger.exception("Falha ao inicializar o esquema do banco SQLite.")
             raise
 
-    def buscar_chaves_existentes(
+    def find_existing_keys(
         self,
-        chaves: Iterable[str],
+        keys: Iterable[str],
     ) -> dict[str, dict[str, Any]]:
         """Devolve as chaves já gravadas, em blocos de até 500.
+        Returns previously saved keys in chunks of up to 500.
 
         Entrada vazia não dispara consulta. Chaves repetidas na entrada
         aparecem uma vez no resultado.
+        Empty input triggers no query. Duplicate input keys appear once.
         """
-        unicas: list[str] = []
-        vistas: set[str] = set()
-        for chave in chaves:
-            if chave not in vistas:
-                vistas.add(chave)
-                unicas.append(chave)
+        unique: list[str] = []
+        seen: set[str] = set()
+        for key in keys:
+            if key not in seen:
+                seen.add(key)
+                unique.append(key)
 
-        if not unicas:
+        if not unique:
             return {}
 
-        encontradas: dict[str, dict[str, Any]] = {}
-        conn = self._exigir_conexao()
+        found: dict[str, dict[str, Any]] = {}
+        conn = self._require_conn()
         try:
-            for inicio in range(0, len(unicas), _TAMANHO_BLOCO_CHAVES):
-                bloco = unicas[inicio : inicio + _TAMANHO_BLOCO_CHAVES]
+            for start in range(0, len(unique), _KEY_CHUNK_SIZE):
+                chunk = unique[start : start + _KEY_CHUNK_SIZE]
                 # Só "?" gerados aqui; os valores vão no segundo argumento.
-                marcadores = ",".join("?" for _ in bloco)
-                consulta = (
+                # Only "?" placeholders are generated here; values are bound safely.
+                placeholders = ",".join("?" for _ in chunk)
+                query = (
                     "SELECT chave_acesso, primeiro_lote, processado_em, "
                     "numero_nf, valor_total "
-                    f"FROM chaves_processadas WHERE chave_acesso IN ({marcadores})"
+                    f"FROM chaves_processadas WHERE chave_acesso IN ({placeholders})"
                 )
-                for linha in conn.execute(consulta, bloco):
-                    encontradas[linha["chave_acesso"]] = {
-                        "primeiro_lote": linha["primeiro_lote"],
-                        "processado_em": linha["processado_em"],
-                        "numero_nf": linha["numero_nf"],
-                        "valor_total": linha["valor_total"],
+                for row in conn.execute(query, chunk):
+                    found[row["chave_acesso"]] = {
+                        "primeiro_lote": row["primeiro_lote"],
+                        "processado_em": row["processado_em"],
+                        "numero_nf": row["numero_nf"],
+                        "valor_total": row["valor_total"],
                     }
         except sqlite3.Error:
             logger.exception("Falha ao buscar chaves de acesso já processadas.")
             raise
 
-        return encontradas
+        return found
 
-    def chave_ja_processada(self, chave_acesso: str) -> bool:
-        """Indica se a chave de acesso já foi registrada em algum lote."""
-        conn = self._exigir_conexao()
+    def is_key_processed(self, access_key: str) -> bool:
+        """Indica se a chave de acesso já foi registrada em algum lote.
+        Indicates whether the access key has already been recorded in any batch.
+        """
+        conn = self._require_conn()
         try:
-            linha = conn.execute(
+            row = conn.execute(
                 "SELECT 1 FROM chaves_processadas WHERE chave_acesso = ? LIMIT 1",
-                (chave_acesso,),
+                (access_key,),
             ).fetchone()
         except sqlite3.Error:
             logger.exception("Falha ao verificar se a chave de acesso já existe.")
             raise
-        return linha is not None
+        return row is not None
 
-    def registrar_execucao(
+    def record_run(
         self,
-        resumo: ResumoLote,
-        notas_novas: Sequence[NotaFiscal],
+        summary: BatchSummary,
+        new_invoices: Sequence[Invoice],
     ) -> int:
         """Grava o resumo do lote e as chaves novas numa única transação.
+        Records the batch summary and new keys in a single transaction.
 
         `INSERT OR IGNORE` preserva o primeiro lote de uma chave repetida.
         Em falha, o `with` desfaz a inserção da execução e das chaves.
+        `INSERT OR IGNORE` preserves the first batch for a repeated key.
+        On failure, the `with` context rolls back both inserts.
         """
-        conn = self._exigir_conexao()
-        executado_em = resumo.executado_em.isoformat()
+        conn = self._require_conn()
+        executed_at = summary.executed_at.isoformat()
         try:
             with conn:
                 cursor = conn.execute(
@@ -225,37 +250,37 @@ class SqliteRepository:
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        resumo.lote,
-                        executado_em,
-                        resumo.total_itens,
-                        resumo.total_conciliadas,
-                        resumo.total_divergencia_valor,
-                        resumo.total_duplicadas_ou_invalidas,
-                        resumo.total_sem_correspondencia,
-                        _texto_decimal(resumo.valor_total_xml),
-                        _texto_decimal(resumo.valor_total_financeiro),
-                        _texto_decimal(resumo.valor_total_conciliado),
+                        summary.batch,
+                        executed_at,
+                        summary.total_items,
+                        summary.total_reconciled,
+                        summary.total_amount_mismatch,
+                        summary.total_duplicate_or_invalid,
+                        summary.total_unmatched,
+                        _decimal_text(summary.total_xml_amount),
+                        _decimal_text(summary.total_financial_amount),
+                        _decimal_text(summary.total_reconciled_amount),
                     ),
                 )
-                execucao_id = cursor.lastrowid
-                if not isinstance(execucao_id, int):
+                run_id = cursor.lastrowid
+                if not isinstance(run_id, int):
                     raise sqlite3.Error(
                         "SQLite não retornou o id da execução inserida."
                     )
 
-                if notas_novas:
-                    linhas = [
+                if new_invoices:
+                    rows = [
                         (
-                            nota.chave_acesso,
-                            nota.numero,
-                            nota.serie,
-                            nota.emitente_cnpj,
-                            _texto_decimal(nota.valor_total),
-                            resumo.lote,
-                            execucao_id,
-                            executado_em,
+                            invoice.access_key,
+                            invoice.number,
+                            invoice.series,
+                            invoice.issuer_cnpj,
+                            _decimal_text(invoice.total_amount),
+                            summary.batch,
+                            run_id,
+                            executed_at,
                         )
-                        for nota in notas_novas
+                        for invoice in new_invoices
                     ]
                     conn.executemany(
                         """
@@ -270,30 +295,32 @@ class SqliteRepository:
                             processado_em
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        linhas,
+                        rows,
                     )
         except sqlite3.Error:
             logger.exception(
-                "Falha ao registrar a execução do lote %s.", resumo.lote
+                "Falha ao registrar a execução do lote %s.", summary.batch
             )
             raise
 
         logger.info(
             "Execução do lote %s registrada (id=%s, %s chave(s)).",
-            resumo.lote,
-            execucao_id,
-            len(notas_novas),
+            summary.batch,
+            run_id,
+            len(new_invoices),
         )
-        return execucao_id
+        return run_id
 
-    def listar_execucoes(self, limite: int = 20) -> list[dict[str, Any]]:
-        """Lista as execuções mais recentes, da maior id para a menor."""
-        if limite < 0:
-            raise ValueError("limite deve ser maior ou igual a zero.")
+    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Lista as execuções mais recentes, da maior id para a menor.
+        Lists the most recent runs, ordered from highest id to lowest.
+        """
+        if limit < 0:
+            raise ValueError("limit deve ser maior ou igual a zero.")
 
-        conn = self._exigir_conexao()
+        conn = self._require_conn()
         try:
-            linhas = conn.execute(
+            rows = conn.execute(
                 """
                 SELECT
                     id,
@@ -311,16 +338,18 @@ class SqliteRepository:
                 ORDER BY id DESC
                 LIMIT ?
                 """,
-                (limite,),
+                (limit,),
             ).fetchall()
         except sqlite3.Error:
             logger.exception("Falha ao listar execuções.")
             raise
 
-        return [dict(linha) for linha in linhas]
+        return [dict(row) for row in rows]
 
     def close(self) -> None:
-        """Fecha a conexão. Pode ser chamado mais de uma vez."""
+        """Fecha a conexão. Pode ser chamado mais de uma vez.
+        Closes the connection. Safe to call more than once.
+        """
         if self._conn is not None:
             self._conn.close()
             self._conn = None

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Referência — Arquitetura em camadas do BateNota</title>
+    <link rel="stylesheet" href="../assets/course.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="lesson-head">
+        <p class="eyebrow">Referência · BateNota</p>
+        <h1>Arquitetura em camadas</h1>
+        <p class="lede">
+          Guia rápido de responsabilidades, direção de dependências e por que
+          cada pasta de <code>batenota/</code> existe.
+        </p>
+      </header>
+
+      <main>
+        <div class="flow">n8n (batenota-workflow.json)
+   ↓ HTTP (POST /conciliar)
+src/main.py          ← camada de borda (FastAPI)
+   ↓
+src/services/        ← orquestração e regras de negócio
+   ├── src/parsers/  ← entrada externa (XML, CSV/XLSX) → models
+   ├── src/storage/  ← persistência e auditoria (SQLite)
+   └── src/reporters/← saída humana (Excel, HTML)
+   ↓
+src/models/          ← núcleo de contratos (não depende de I/O)
+src/config.py        ← configuração centralizada (.env)</div>
+
+        <table class="map">
+          <thead>
+            <tr>
+              <th>Caminho</th>
+              <th>Responsabilidade única</th>
+              <th>Depende de</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>src/models/</td>
+              <td>Tipos imutáveis e normalizadores (CNPJ, chave, data, <code>Decimal</code>)</td>
+              <td>Nenhuma outra camada de I/O</td>
+            </tr>
+            <tr>
+              <td>src/config.py</td>
+              <td>Carregar e validar <code>.env</code>, diretórios e logging</td>
+              <td><code>python-dotenv</code> e stdlib</td>
+            </tr>
+            <tr>
+              <td>src/parsers/</td>
+              <td>Converter XML/CSV/XLSX em modelos seguros (anti-XXE)</td>
+              <td><code>src/models/</code></td>
+            </tr>
+            <tr>
+              <td>src/storage/</td>
+              <td>Histórico de execuções e chaves no SQLite</td>
+              <td><code>src/models/</code></td>
+            </tr>
+            <tr>
+              <td>src/services/</td>
+              <td>Regras de conciliação e montagem de <code>ResumoLote</code></td>
+              <td><code>models/</code>, <code>parsers/</code>, <code>storage/</code>, <code>config.py</code></td>
+            </tr>
+            <tr>
+              <td>src/reporters/</td>
+              <td>Gerar Excel e HTML seguros a partir de <code>ResumoLote</code></td>
+              <td><code>src/models/</code></td>
+            </tr>
+            <tr>
+              <td>src/main.py</td>
+              <td>Expor <code>GET /health</code> e <code>POST /conciliar</code>, validar paths</td>
+              <td><code>config.py</code>, <code>services/</code>, <code>storage/</code>, <code>reporters/</code></td>
+            </tr>
+            <tr>
+              <td>tests/</td>
+              <td>Garantir contratos e segurança sem sujar <code>data/</code></td>
+              <td>Todas as camadas (com isolamento)</td>
+            </tr>
+            <tr>
+              <td>scripts/</td>
+              <td>Utilitários fora do runtime (gerador de dados sintéticos)</td>
+              <td>Execução manual</td>
+            </tr>
+            <tr>
+              <td>n8n/</td>
+              <td>Workflow importável que consome a API HTTP</td>
+              <td>Contrato JSON de <code>POST /conciliar</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="note">
+          Ligada à
+          <a href="../lessons/0001-arquitetura-e-funcionamento.html">Lição 0001</a>.
+        </p>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,7 +1,9 @@
-"""Serviços de negócio do BateNota."""
+"""Serviços de negócio do BateNota.
+Business services for BateNota.
+"""
 
-from .conciliador import ConciliadorService
+from .reconciler import ReconcilerService
 
 __all__ = [
-    "ConciliadorService",
+    "ReconcilerService",
 ]

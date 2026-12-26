@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lição 0001 — Arquitetura e funcionamento do BateNota</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../assets/course.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="lesson-head">
+        <p class="eyebrow">Lição 0001 · Visão geral e arquitetura</p>
+        <h1>Como o BateNota funciona e por que as pastas são separadas</h1>
+        <p class="lede">
+          O mapa completo do projeto em <code>batenota/</code> e os motivos de
+          engenharia por trás da arquitetura em camadas.
+        </p>
+      </header>
+
+      <main>
+        <h2>1. O que o programa faz de ponta a ponta</h2>
+        <p>
+          O BateNota recebe um lote contendo <strong>XMLs de NF-e (modelo 55)</strong>
+          e uma <strong>planilha financeira</strong> (<code>.csv</code> ou
+          <code>.xlsx</code>), cruza os dois lados com precisão monetária
+          (<code>Decimal</code>), classifica cada item em um de quatro status
+          (<code>CONCILIADA</code>, <code>DIVERGENCIA_VALOR</code>,
+          <code>DUPLICADA_OU_INVALIDA</code>, <code>SEM_CORRESPONDENCIA</code>),
+          registra histórico no SQLite e entrega relatórios em Excel e HTML —
+          além de um payload JSON enxuto (LGPD) servido via FastAPI para
+          automação no n8n.
+        </p>
+
+        <div class="flow">Entrada (XML + CSV/XLSX)
+   ↓
+src/parsers/    → converte arquivos externos em objetos validados
+   ↓
+src/services/   → executa a conciliação e monta ResumoLote
+   ├── src/storage/    → grava/consulta chaves já processadas (SQLite)
+   └── src/reporters/  → gera .xlsx e .html locais
+   ↑
+src/main.py     → expõe GET /health e POST /conciliar (FastAPI)
+   ↑
+n8n/            → aciona a API, manda resumo no Telegram e fila no Sheets</div>
+
+        <h2>2. Por que não colocar tudo em um arquivo só?</h2>
+        <p>
+          Separar código em pastas não é estética: é o princípio da
+          <a
+            href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture"
+            rel="noopener"
+            >Clean Architecture</a
+          >
+          aplicado em escala enxuta para ganhar quatro propriedades práticas:
+        </p>
+        <ul>
+          <li>
+            <strong>Responsabilidade única e coesão:</strong> cada pacote tem um
+            único motivo para mudar. Alterar o layout do HTML não exige abrir
+            nem arriscar o motor de conciliação.
+          </li>
+          <li>
+            <strong>Baixo acoplamento:</strong> se amanhã o SQLite virar
+            PostgreSQL, o impacto fica concentrado em
+            <code>src/storage/</code>.
+          </li>
+          <li>
+            <strong>Testabilidade real:</strong> como
+            <code>src/services/conciliador.py</code> recebe o repositório por
+            parâmetro (injeção de dependência), os testes rodam em memória sem
+            tocar no banco de produção.
+          </li>
+          <li>
+            <strong>Segurança na borda:</strong> cada risco fica isolado onde
+            nasce — XXE em <code>parsers/</code>, SQL injection em
+            <code>storage/</code>, fórmula/XSS em <code>reporters/</code>, path
+            traversal e symlinks em <code>main.py</code>.
+          </li>
+        </ul>
+
+        <h2>3. A regra de dependência (quem importa quem)</h2>
+        <p>
+          Na arquitetura do BateNota, <strong>os detalhes dependem do núcleo</strong>,
+          nunca o contrário. Repare na organização real em
+          <code>batenota/src/</code>:
+        </p>
+        <table class="map">
+          <thead>
+            <tr>
+              <th>Pasta / arquivo</th>
+              <th>Por que existe separada</th>
+              <th>O que ela não deve importar</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>src/models/</td>
+              <td>Define o domínio (<code>NotaFiscal</code>, <code>LancamentoFinanceiro</code>, <code>ItemConciliado</code>, <code>ResumoLote</code>)</td>
+              <td><code>lxml</code>, <code>pandas</code>, <code>sqlite3</code>, <code>openpyxl</code>, <code>FastAPI</code></td>
+            </tr>
+            <tr>
+              <td>src/config.py</td>
+              <td>Centraliza <code>.env</code>, tolerância <code>Decimal</code>, diretórios e logs (um único ponto de verdade)</td>
+              <td>Qualquer regra de conciliação ou I/O de relatórios</td>
+            </tr>
+            <tr>
+              <td>src/parsers/</td>
+              <td>Isola leitura de formatos externos sujos/não confiáveis</td>
+              <td><code>storage/</code>, <code>reporters/</code>, <code>main.py</code></td>
+            </tr>
+            <tr>
+              <td>src/storage/</td>
+              <td>Isola SQL e esquema do banco local (<code>sqlite3</code>)</td>
+              <td><code>parsers/</code>, <code>reporters/</code>, <code>main.py</code></td>
+            </tr>
+            <tr>
+              <td>src/reporters/</td>
+              <td>Isola apresentação (Excel/HTML/Jinja2) a partir de <code>ResumoLote</code></td>
+              <td><code>parsers/</code>, <code>storage/</code>, <code>main.py</code></td>
+            </tr>
+            <tr>
+              <td>src/services/</td>
+              <td>Coordena a regra de negócio usando contratos de domínio</td>
+              <td>Detalhes HTTP (<code>FastAPI</code>) ou layout de relatório</td>
+            </tr>
+            <tr>
+              <td>src/main.py</td>
+              <td>Adaptador HTTP (borda): valida entrada, resolve lote e chama o núcleo</td>
+              <td>Lógica de matching ou SQL direto</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Fora de <code>src/</code></strong>
+          <code>data/</code> separa dados sintéticos (<code>sample/</code>) de
+          entradas/saídas reais ignoradas pelo Git (<code>input/</code>,
+          <code>output/</code>). <code>scripts/</code> guarda utilitários
+          manuais (<code>gerar_dados_sinteticos.py</code>). <code>tests/</code>
+          valida contratos de forma isolada. <code>n8n/</code> guarda o workflow
+          externo que consome apenas a API HTTP.
+        </div>
+
+        <p>
+          Folha de consulta rápida:
+          <a href="../reference/arquitetura-batenota.html"
+            >mapa de arquitetura em camadas</a
+          >.
+        </p>
+
+        <h2>4. Prática — Checagem de arquitetura</h2>
+        <p>
+          O objetivo aqui é validar o porquê das decisões de projeto. Ao clicar
+          em <strong>Conferir respostas</strong>, aparecerão os botões para
+          copiar ou salvar suas respostas e enviar no chat.
+        </p>
+
+        <section
+          class="quiz"
+          data-quiz
+          data-ok="Correto."
+          data-bad="Ainda não. Revise a tabela da regra de dependência acima."
+          aria-label="Quiz de arquitetura do BateNota"
+        >
+          <h3>Quiz — 4 perguntas</h3>
+
+          <div
+            class="q"
+            data-answer="1"
+            data-ok="Correto — o domínio em models/ fica independente de biblioteca externa, banco e formato de saída."
+            data-bad="Não é por estética nem para bloquear testes: isolar models/ evita que mudanças em I/O quebrem o domínio."
+          >
+            <p class="prompt">
+              1. Por que <code>batenota/src/models/</code> não importa <code>reporters/</code> nem <code>storage/</code>?
+            </p>
+            <label
+              ><input type="radio" name="q1" value="0" /> Para deixar o código mais curto no editor</label
+            >
+            <label
+              ><input type="radio" name="q1" value="1" /> Para manter o domínio isolado de detalhes externos</label
+            >
+            <label
+              ><input type="radio" name="q1" value="2" /> Para impedir a execução dos testes com pytest</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <div
+            class="q"
+            data-answer="2"
+            data-ok="Correto — o baixo acoplamento concentra a troca de banco em src/storage/."
+            data-bad="Releia a seção de baixo acoplamento: qual pasta isola exclusivamente SQL e persistência?"
+          >
+            <p class="prompt">
+              2. O projeto vai trocar SQLite por PostgreSQL. Qual pasta deve concentrar quase toda a mudança?
+            </p>
+            <label
+              ><input type="radio" name="q2" value="0" /> batenota/src/models/ porque guarda os tipos de nota</label
+            >
+            <label
+              ><input type="radio" name="q2" value="1" /> batenota/src/reporters/ porque escreve as abas do Excel</label
+            >
+            <label
+              ><input type="radio" name="q2" value="2" /> batenota/src/storage/ porque isola a camada de banco</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <div
+            class="q"
+            data-answer="0"
+            data-ok="Correto — main.py é a borda HTTP: valida entrada, protege caminhos e delega para ConciliadorService e reporters."
+            data-bad="main.py não calcula regras fiscais nem gera amostras; ele adapta requisições HTTP para o núcleo."
+          >
+            <p class="prompt">
+              3. Qual é o papel real de <code>batenota/src/main.py</code> dentro do projeto?
+            </p>
+            <label
+              ><input type="radio" name="q3" value="0" /> Validar entrada HTTP e delegar ao núcleo</label
+            >
+            <label
+              ><input type="radio" name="q3" value="1" /> Calcular impostos fiscais e gravar tabelas SQL</label
+            >
+            <label
+              ><input type="radio" name="q3" value="2" /> Gerar arquivos XML sintéticos para a amostra</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <div
+            class="q"
+            data-answer="1"
+            data-ok="Correto — centralizar configuração em config.py via .env evita espalhar constantes e segredos pelo código."
+            data-bad="A ideia de config.py é ponto único de verdade para configuração, nunca versionar senhas ou dispensar testes."
+          >
+            <p class="prompt">
+              4. Por que configurações como <code>TOLERANCIA_VALOR</code> ficam centralizadas em <code>src/config.py</code> (lendo <code>.env</code>)?
+            </p>
+            <label
+              ><input type="radio" name="q4" value="0" /> Para evitar criar qualquer arquivo de teste</label
+            >
+            <label
+              ><input type="radio" name="q4" value="1" /> Para mudar comportamento sem editar vários módulos</label
+            >
+            <label
+              ><input type="radio" name="q4" value="2" /> Para versionar senhas reais dentro do Git</label
+            >
+            <p class="feedback" aria-live="polite"></p>
+          </div>
+
+          <button type="button" class="check">Conferir respostas</button>
+          <p class="score" aria-live="polite"></p>
+        </section>
+
+        <h2>Próxima etapa</h2>
+        <p>
+          Na <strong>Lição 0002</strong> não vamos repetir este mapa: vamos
+          abrir diretamente <code>src/config.py</code> e
+          <code>src/models/</code> para ver imutabilidade
+          (<code>frozen=True</code>), por que <code>float</code> é barrado em
+          dinheiro e como validadores protegem o núcleo.
+        </p>
+
+        <h2>Fontes primárias</h2>
+        <p>
+          <a
+            href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture"
+            rel="noopener"
+            >The Clean Architecture — Robert C. Martin</a
+          >
+          e
+          <a
+            href="https://code-reading.org/how-to-read-large-codebases/"
+            rel="noopener"
+            >How to Read Large Codebases — Code Reading</a
+          >.
+        </p>
+      </main>
+
+      <footer class="lesson-foot">
+        <p>
+          Dúvida sobre qualquer decisão de arquitetura acima? Pergunte aqui no
+          chat antes de avançar.
+        </p>
+        <p>
+          Referência:
+          <a href="../reference/arquitetura-batenota.html">arquitetura</a>
+          · Missão:
+          <a href="../MISSION.md">MISSION.md</a>
+          · Recursos:
+          <a href="../RESOURCES.md">RESOURCES.md</a>
+        </p>
+      </footer>
+    </div>
+    <script src="../assets/quiz.js"></script>
+  </body>
+</html>

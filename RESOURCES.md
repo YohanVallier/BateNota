@@ -1,25 +1,21 @@
-# Recursos: ler projeto e julgar código com IA
+# Recursos: Arquitetura e Boas Práticas no BateNota
 
 ## Knowledge
 
-- [How to Read Large Codebases — Code Reading](https://code-reading.org/how-to-read-large-codebases/)
-  Método: mapa → um fluxo real → testes como bússola. Use for: primeira leitura de pastas e o que ignorar agora.
 - [The Clean Architecture — Robert C. Martin](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture)
-  Separação por responsabilidade e a regra de dependência para dentro. Use for: entender por que `models` / `services` / `parsers` / `storage` / `reporters` existem.
-- [Where to Draw the Line — ACM Queue](https://queue.acm.org/doi/fullHtml/10.1145/3834784)
-  Automação verifica o que é objetivo; humano decide se o sistema faz o que o negócio precisa. Use for: o limite do que a IA não substitui.
+  Separação por responsabilidade e regra de dependência apontando para dentro. Use for: entender por que `models/`, `services/`, `parsers/`, `storage/`, `reporters/` e `main.py` ficam separados.
+- [How to Read Large Codebases — Code Reading](https://code-reading.org/how-to-read-large-codebases/)
+  Método prático para se orientar em projetos reais: mapa de módulos, fluxo de execução e testes. Use for: visão macro sem ler cada linha no escuro.
+- [The Role of Developer Skills in Agentic Coding — Birgitta Böckeler (martinfowler.com)](https://martinfowler.com/articles/exploring-gen-ai/13-role-of-developer-skills.html)
+  Boas práticas de revisão, modularidade e qualidade técnica em projetos desenvolvidos com apoio de IA. Use for: julgar decisões de design e evitar dívida técnica.
 - [Verify what agents produce — GitLab AI Native Playbook](https://about.gitlab.com/ai-native-playbook/topics/governing-and-scaling/verify-what-agents-produce/)
-  Critérios de aceite e verificação em camadas. Use for: como pedir e checar trabalho da IA sem ler linha a linha no escuro.
-- [Additional requirements for AI-assisted PRs — EON TECH](https://eonsr.com/en/additional-requirements-for-ai-assisted-pull-requests-make-the-merge-decision-accountable/)
-  Responsabilidade humana na decisão de merge; começar pelo contrato, não pelo diff. Use for: hábito de revisão quando a IA “parece plausível”.
+  Critérios objetivos de aceite e verificação em camadas. Use for: validar mudanças com testes e contratos em vez de confiança cega.
 
 ## Wisdom (Communities)
 
 - [r/ExperiencedDevs](https://www.reddit.com/r/ExperiencedDevs/)
-  Discussões de julgamento e trade-offs (mais sinal que fóruns de iniciante). Use for: “isso é responsabilidade humana ou da ferramenta?”
-- Local / futuro: grupo de estudo ou mentor que revise um PR seu gerado com IA
-  Use for: feedback de alguém de fora sobre se você consegue explicar o porquê da mudança.
+  Discussões de arquitetura, trade-offs e boas práticas em projetos reais. Use for: comparar escolhas de design.
 
 ## Gaps
 
-- Ainda falta uma fonte curta, em pt-BR, só sobre “mapa de pastas de um projeto Python pequeno”. Até achar, o mapa do próprio BateNota + Code Reading cobrem a lacuna.
+- Fontes primárias específicas de segurança (OWASP XXE, SQL Injection, CSV Formula Injection) podem ser adicionadas na Aula 0003 e Aula 0005.

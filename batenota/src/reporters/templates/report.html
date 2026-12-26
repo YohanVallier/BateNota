@@ -53,14 +53,14 @@
     .card.emerald { border-top-color: var(--emerald); }
     .card.amber { border-top-color: var(--amber); }
     .card.coral { border-top-color: var(--coral); }
-    .card .rotulo {
+    .card .label {
       color: var(--muted);
       font-size: 0.75rem;
       font-weight: 650;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
-    .card .valor {
+    .card .value {
       font-size: 1.35rem;
       font-weight: 700;
       margin-top: 4px;
@@ -68,7 +68,7 @@
     }
     h2 { font-size: 1.15rem; margin: 32px 0 6px; }
     .intro { margin: 0 0 12px; color: var(--muted); }
-    .tabela-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
     table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.84rem; }
     th, td {
       border-bottom: 1px solid var(--line);
@@ -78,7 +78,7 @@
     }
     th { background: var(--navy); color: #fff; font-weight: 650; }
     td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    td.motivo { min-width: 220px; }
+    td.reason { min-width: 220px; }
     tr:last-child td { border-bottom: 0; }
     .badge {
       display: inline-block;
@@ -93,7 +93,7 @@
     .badge-DUPLICADA_OU_INVALIDA { background: #FEE2E2; color: #991B1B; }
     .badge-SEM_CORRESPONDENCIA { background: #E0E7FF; color: #3730A3; }
     .badge-CONCILIADA { background: #D1FAE5; color: #065F46; }
-    .vazio { color: var(--muted); font-style: italic; }
+    .empty { color: var(--muted); font-style: italic; }
     footer {
       margin-top: 36px;
       padding-top: 14px;
@@ -119,53 +119,53 @@
 <body>
   <header>
     <h1>BateNota — Relatório de Conciliação de NF-e</h1>
-    <p>Lote {{ resumo.lote }} · {{ executado_em }}</p>
+    <p>Lote {{ summary.batch }} · {{ executed_at }}</p>
   </header>
   <main>
     <section class="kpis" aria-label="Indicadores do lote">
       <article class="card navy">
-        <div class="rotulo">Total Itens</div>
-        <div class="valor">{{ resumo.total_itens }}</div>
+        <div class="label">Total Itens</div>
+        <div class="value">{{ summary.total_items }}</div>
       </article>
       <article class="card emerald">
-        <div class="rotulo">Conciliadas</div>
-        <div class="valor">{{ resumo.total_conciliadas }}</div>
+        <div class="label">Conciliadas</div>
+        <div class="value">{{ summary.total_reconciled }}</div>
       </article>
       <article class="card coral">
-        <div class="rotulo">Pendências (total)</div>
-        <div class="valor">{{ total_pendencias }}</div>
+        <div class="label">Pendências (total)</div>
+        <div class="value">{{ total_pending }}</div>
       </article>
       <article class="card amber">
-        <div class="rotulo">Divergência Valor</div>
-        <div class="valor">{{ resumo.total_divergencia_valor }}</div>
+        <div class="label">Divergência Valor</div>
+        <div class="value">{{ summary.total_amount_mismatch }}</div>
       </article>
       <article class="card coral">
-        <div class="rotulo">Duplicadas/XML Inválido</div>
-        <div class="valor">{{ resumo.total_duplicadas_ou_invalidas }}</div>
+        <div class="label">Duplicadas/XML Inválido</div>
+        <div class="value">{{ summary.total_duplicate_or_invalid }}</div>
       </article>
       <article class="card">
-        <div class="rotulo">Sem Correspondência</div>
-        <div class="valor">{{ resumo.total_sem_correspondencia }}</div>
+        <div class="label">Sem Correspondência</div>
+        <div class="value">{{ summary.total_unmatched }}</div>
       </article>
       <article class="card navy">
-        <div class="rotulo">Valor Total XML</div>
-        <div class="valor">{{ resumo.valor_total_xml | money }}</div>
+        <div class="label">Valor Total XML</div>
+        <div class="value">{{ summary.total_xml_amount | money }}</div>
       </article>
       <article class="card navy">
-        <div class="rotulo">Valor Total Financeiro</div>
-        <div class="valor">{{ resumo.valor_total_financeiro | money }}</div>
+        <div class="label">Valor Total Financeiro</div>
+        <div class="value">{{ summary.total_financial_amount | money }}</div>
       </article>
       <article class="card emerald">
-        <div class="rotulo">Valor Total Conciliado</div>
-        <div class="valor">{{ resumo.valor_total_conciliado | money }}</div>
+        <div class="label">Valor Total Conciliado</div>
+        <div class="value">{{ summary.total_reconciled_amount | money }}</div>
       </article>
     </section>
 
     <section>
       <h2>Pendências (Ação Necessária)</h2>
       <p class="intro">Itens que não fecharam como conciliados e pedem revisão.</p>
-      {% if pendencias %}
-      <div class="tabela-wrap">
+      {% if pending_items %}
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -185,36 +185,36 @@
             </tr>
           </thead>
           <tbody>
-            {% for item in pendencias %}
+            {% for item in pending_items %}
             <tr>
-              <td><span class="badge badge-{{ item.status.value }}">{{ rotulos_status[item.status.value] }}</span></td>
-              <td>{{ rotulos_origem[item.origem] }}</td>
-              <td class="num">{% if item.numero_nf is not none %}{{ item.numero_nf }}{% else %}—{% endif %}</td>
-              <td class="num">{% if item.serie is not none %}{{ item.serie }}{% else %}—{% endif %}</td>
-              <td>{{ item.fornecedor or "—" }}</td>
-              <td>{{ item.cnpj_emitente or "—" }}</td>
-              <td>{{ item.data_referencia | data_br }}</td>
-              <td class="num">{{ item.valor_xml | money }}</td>
-              <td class="num">{{ item.valor_financeiro | money }}</td>
-              <td class="num">{{ item.diferenca_valor | money }}</td>
-              <td>{{ item.arquivo_xml or "—" }}</td>
-              <td>{{ item.id_lancamento or "—" }}</td>
-              <td class="motivo">{{ item.motivo }}</td>
+              <td><span class="badge badge-{{ item.status.value }}">{{ status_labels[item.status.value] }}</span></td>
+              <td>{{ origin_labels[item.origin] }}</td>
+              <td class="num">{% if item.invoice_number is not none %}{{ item.invoice_number }}{% else %}—{% endif %}</td>
+              <td class="num">{% if item.series is not none %}{{ item.series }}{% else %}—{% endif %}</td>
+              <td>{{ item.supplier or "—" }}</td>
+              <td>{{ item.issuer_cnpj or "—" }}</td>
+              <td>{{ item.reference_date | data_br }}</td>
+              <td class="num">{{ item.xml_amount | money }}</td>
+              <td class="num">{{ item.financial_amount | money }}</td>
+              <td class="num">{{ item.amount_diff | money }}</td>
+              <td>{{ item.xml_file or "—" }}</td>
+              <td>{{ item.entry_id or "—" }}</td>
+              <td class="reason">{{ item.reason }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
       {% else %}
-      <p class="vazio">Nenhuma pendência neste lote.</p>
+      <p class="empty">Nenhuma pendência neste lote.</p>
       {% endif %}
     </section>
 
     <section>
       <h2>Conciliadas</h2>
       <p class="intro">Notas cujo valor fechou com o lançamento financeiro dentro da tolerância.</p>
-      {% if conciliadas %}
-      <div class="tabela-wrap">
+      {% if reconciled_items %}
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -234,28 +234,28 @@
             </tr>
           </thead>
           <tbody>
-            {% for item in conciliadas %}
+            {% for item in reconciled_items %}
             <tr>
-              <td><span class="badge badge-{{ item.status.value }}">{{ rotulos_status[item.status.value] }}</span></td>
-              <td>{{ rotulos_origem[item.origem] }}</td>
-              <td class="num">{% if item.numero_nf is not none %}{{ item.numero_nf }}{% else %}—{% endif %}</td>
-              <td class="num">{% if item.serie is not none %}{{ item.serie }}{% else %}—{% endif %}</td>
-              <td>{{ item.fornecedor or "—" }}</td>
-              <td>{{ item.cnpj_emitente or "—" }}</td>
-              <td>{{ item.data_referencia | data_br }}</td>
-              <td class="num">{{ item.valor_xml | money }}</td>
-              <td class="num">{{ item.valor_financeiro | money }}</td>
-              <td class="num">{{ item.diferenca_valor | money }}</td>
-              <td>{{ item.arquivo_xml or "—" }}</td>
-              <td>{{ item.id_lancamento or "—" }}</td>
-              <td class="motivo">{{ item.motivo }}</td>
+              <td><span class="badge badge-{{ item.status.value }}">{{ status_labels[item.status.value] }}</span></td>
+              <td>{{ origin_labels[item.origin] }}</td>
+              <td class="num">{% if item.invoice_number is not none %}{{ item.invoice_number }}{% else %}—{% endif %}</td>
+              <td class="num">{% if item.series is not none %}{{ item.series }}{% else %}—{% endif %}</td>
+              <td>{{ item.supplier or "—" }}</td>
+              <td>{{ item.issuer_cnpj or "—" }}</td>
+              <td>{{ item.reference_date | data_br }}</td>
+              <td class="num">{{ item.xml_amount | money }}</td>
+              <td class="num">{{ item.financial_amount | money }}</td>
+              <td class="num">{{ item.amount_diff | money }}</td>
+              <td>{{ item.xml_file or "—" }}</td>
+              <td>{{ item.entry_id or "—" }}</td>
+              <td class="reason">{{ item.reason }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
       {% else %}
-      <p class="vazio">Nenhum item conciliado neste lote.</p>
+      <p class="empty">Nenhum item conciliado neste lote.</p>
       {% endif %}
     </section>
 

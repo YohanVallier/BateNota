@@ -99,7 +99,7 @@ BateNota is a Python workspace for **tax document reconciliation** aimed at acco
 
 <ul>
   <li>Accounting / BPO portfolio demos with <strong>100% synthetic</strong> data.</li>
-  <li>Developers learning layered Python with AI assistance (see <code>MISSION.md</code>).</li>
+  <li>Developers learning layered Python with AI assistance.</li>
   <li>Operators who need local Excel + HTML outputs and an n8n-ready KPI payload.</li>
 </ul>
 
@@ -108,7 +108,7 @@ BateNota is a Python workspace for **tax document reconciliation** aimed at acco
 </table>
 
 > [!NOTE]
-> Application code, tests, `.env.example`, and sample data generators are under **`batenota/`**. Root folders such as `lessons/`, `learning-records/`, and `assets/` support the learning mission around this lab — they are not part of the runtime pipeline.
+> Application code, tests, `.env.example`, and sample data generators are under **`batenota/`**.
 
 ---
 
@@ -270,11 +270,6 @@ sequenceDiagram
 BateNota/
 ├── LICENSE                   # MIT License (2026 Yohan Vallier)
 ├── README.md                 # This file
-├── MISSION.md / NOTES.md / RESOURCES.md
-├── assets/                   # Learning UI helpers (not runtime)
-├── lessons/                  # Study lessons (not runtime)
-├── learning-records/         # Learning notes (not runtime)
-├── reference/                # Folder map reference (not runtime)
 └── batenota/                 # Application root
     ├── .env.example
     ├── .gitignore
@@ -643,7 +638,7 @@ O BateNota é um workspace Python de **conciliação fiscal** para demos de escr
 
 <ul>
   <li>Demos de contabilidade/BPO com dados <strong>100% sintéticos</strong>.</li>
-  <li>Quem aprende Python em camadas com apoio de IA (ver <code>MISSION.md</code>).</li>
+  <li>Quem aprende Python em camadas com apoio de IA.</li>
   <li>Operação local com Excel + HTML e payload de KPIs para n8n.</li>
 </ul>
 
@@ -652,7 +647,7 @@ O BateNota é um workspace Python de **conciliação fiscal** para demos de escr
 </table>
 
 > [!NOTE]
-> Código, testes, `.env.example` e gerador de amostra ficam em **`batenota/`**. Pastas da raiz como `lessons/`, `learning-records/` e `assets/` apoiam a missão de aprendizado — não entram no pipeline de execução.
+> Código, testes, `.env.example` e gerador de amostra ficam em **`batenota/`**.
 
 ---
 
@@ -814,11 +809,6 @@ sequenceDiagram
 BateNota/
 ├── LICENSE                   # Licença MIT (2026 Yohan Vallier)
 ├── README.md                 # Este arquivo
-├── MISSION.md / NOTES.md / RESOURCES.md
-├── assets/                   # Apoio ao aprendizado (fora do runtime)
-├── lessons/                  # Lições de estudo (fora do runtime)
-├── learning-records/         # Registros de aprendizado (fora do runtime)
-├── reference/                # Guia de mapa de pastas (fora do runtime)
 └── batenota/                 # Raiz da aplicação
     ├── .env.example
     ├── .gitignore

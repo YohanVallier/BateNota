@@ -13,7 +13,7 @@
   --mono: "IBM Plex Mono", "Consolas", "Menlo", monospace;
   --serif: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
   --sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
-  --measure: 38rem;
+  --measure: 40rem;
 }
 
 *,
@@ -24,7 +24,7 @@
 
 html {
   font-size: 18px;
-  line-height: 1.55;
+  line-height: 1.58;
   color: var(--ink);
   background: var(--paper);
 }
@@ -35,7 +35,7 @@ body {
 }
 
 .page {
-  max-width: calc(var(--measure) + 12rem);
+  max-width: calc(var(--measure) + 10rem);
   margin: 0 auto;
   padding: 2.5rem 1.5rem 4rem;
 }
@@ -76,7 +76,7 @@ main {
 }
 
 h2 {
-  font-size: 1.2rem;
+  font-size: 1.22rem;
   margin: 2.25rem 0 0.75rem;
   font-weight: 600;
 }
@@ -103,10 +103,9 @@ a {
   text-underline-offset: 2px;
 }
 
-code,
-.folder {
+code {
   font-family: var(--mono);
-  font-size: 0.88em;
+  font-size: 0.86em;
   background: var(--accent-soft);
   padding: 0.1em 0.35em;
   border-radius: 3px;
@@ -139,8 +138,8 @@ code,
 
 .flow {
   font-family: var(--mono);
-  font-size: 0.82rem;
-  line-height: 1.7;
+  font-size: 0.8rem;
+  line-height: 1.65;
   background: #fff;
   border: 1px solid var(--rule);
   padding: 1rem 1.1rem;
@@ -160,13 +159,13 @@ table.map th,
 table.map td {
   text-align: left;
   vertical-align: top;
-  padding: 0.55rem 0.4rem;
+  padding: 0.55rem 0.45rem;
   border-bottom: 1px solid var(--rule);
 }
 
 table.map th {
   font-family: var(--sans);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
@@ -176,12 +175,11 @@ table.map th {
 table.map td:first-child {
   font-family: var(--mono);
   white-space: nowrap;
-  width: 8.5rem;
 }
 
 .quiz {
   margin: 1.75rem 0;
-  padding: 1.1rem;
+  padding: 1.15rem;
   border: 1px solid var(--rule);
   background: #fff;
   border-radius: 4px;
@@ -262,6 +260,64 @@ table.map td:first-child {
   font-weight: 600;
 }
 
+.quiz-export {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--rule);
+}
+
+.quiz-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.5rem;
+}
+
+.quiz .export-btn {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.quiz .export-btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+}
+
+.quiz .export-btn.secondary {
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.quiz .export-btn:hover {
+  filter: brightness(1.05);
+}
+
+.quiz .export-status {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-bottom: 0.45rem;
+}
+
+.quiz .export-text {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0.65rem;
+  resize: vertical;
+}
+
 footer.lesson-foot {
   margin-top: 3rem;
   padding-top: 1.25rem;
@@ -281,7 +337,8 @@ footer.lesson-foot a {
     background: #fff;
   }
 
-  .quiz button.check {
+  .quiz button.check,
+  .quiz-export {
     display: none;
   }
 

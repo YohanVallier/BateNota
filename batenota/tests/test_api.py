@@ -1,8 +1,11 @@
 """Testes de integração da API FastAPI local do BateNota.
+Integration tests for BateNota's local FastAPI API.
 
-Todos os testes isolam entrada, saída e banco SQLite em ``tmp_path`` via
-``app.dependency_overrides[get_settings]``, sem tocar ``data/historico.db``
-nem ``data/output/``.
+Todos os testes isolam entrada, saída e banco SQLite em `tmp_path` via
+`app.dependency_overrides[get_settings]`, sem tocar `data/historico.db`
+nem `data/output/`.
+All tests isolate input, output, and SQLite DB under `tmp_path` using
+`app.dependency_overrides[get_settings]`, never touching production files.
 """
 
 from __future__ import annotations
@@ -19,19 +22,19 @@ from fastapi.testclient import TestClient
 
 from src.config import Settings
 from src.main import app, get_settings
-from src.models.resultado import StatusConciliacao
+from src.models.result import ReconciliationStatus
 
-RAIZ: Path = Path(__file__).resolve().parents[1]
-AMOSTRA: Path = RAIZ / "data" / "sample"
+ROOT_DIR: Path = Path(__file__).resolve().parents[1]
+SAMPLE_DIR: Path = ROOT_DIR / "data" / "sample"
 
-CHAVES_TOPO_ESPERADAS: set[str] = {
+EXPECTED_TOP_KEYS: set[str] = {
     "lote",
     "executado_em",
     "kpis",
     "arquivos_gerados",
     "pendencias",
 }
-CHAVES_KPIS_ESPERADAS: set[str] = {
+EXPECTED_KPI_KEYS: set[str] = {
     "total_itens",
     "total_conciliadas",
     "total_divergencia_valor",
@@ -41,8 +44,8 @@ CHAVES_KPIS_ESPERADAS: set[str] = {
     "valor_total_financeiro",
     "valor_total_conciliado",
 }
-CHAVES_ARQUIVOS_ESPERADAS: set[str] = {"caminho_excel", "caminho_html"}
-CHAVES_ALERTA_ESPERADAS: set[str] = {
+EXPECTED_FILE_KEYS: set[str] = {"caminho_excel", "caminho_html"}
+EXPECTED_ALERT_KEYS: set[str] = {
     "status",
     "origem",
     "numero_nf",
@@ -54,50 +57,57 @@ CHAVES_ALERTA_ESPERADAS: set[str] = {
     "diferenca_valor",
     "motivo",
 }
-CAMPOS_SENSIVEIS_LGPD: set[str] = {"chave_acesso", "cnpj_emitente"}
+LGPD_SENSITIVE_FIELDS: set[str] = {"chave_acesso", "cnpj_emitente"}
 
 
-def _validar_payload_lgpd(payload: dict[str, Any]) -> None:
-    """Garante estrutura enxuta do payload n8n e ausência de dados sensíveis."""
-    assert set(payload.keys()) == CHAVES_TOPO_ESPERADAS
-    assert set(payload["kpis"].keys()) == CHAVES_KPIS_ESPERADAS
-    assert set(payload["arquivos_gerados"].keys()) == CHAVES_ARQUIVOS_ESPERADAS
+def _validate_lgpd_payload(payload: dict[str, Any]) -> None:
+    """Garante estrutura enxuta do payload n8n e ausência de dados sensíveis.
+    Ensures compact n8n payload structure and absence of sensitive fields.
+    """
+    assert set(payload.keys()) == EXPECTED_TOP_KEYS
+    assert set(payload["kpis"].keys()) == EXPECTED_KPI_KEYS
+    assert set(payload["arquivos_gerados"].keys()) == EXPECTED_FILE_KEYS
 
     # Valida formato ISO-8601 e totais monetários serializados como texto Decimal.
+    # Validates ISO-8601 format and monetary totals serialized as Decimal strings.
     datetime.fromisoformat(payload["executado_em"])
-    for campo_valor in (
+    for amount_field in (
         "valor_total_xml",
         "valor_total_financeiro",
         "valor_total_conciliado",
     ):
-        bruto = payload["kpis"][campo_valor]
-        assert isinstance(bruto, str)
-        Decimal(bruto)
+        raw = payload["kpis"][amount_field]
+        assert isinstance(raw, str)
+        Decimal(raw)
 
     for item in payload["pendencias"]:
-        assert CAMPOS_SENSIVEIS_LGPD.isdisjoint(item.keys())
-        assert set(item.keys()) == CHAVES_ALERTA_ESPERADAS
-        assert item["status"] != StatusConciliacao.CONCILIADA.value
+        assert LGPD_SENSITIVE_FIELDS.isdisjoint(item.keys())
+        assert set(item.keys()) == EXPECTED_ALERT_KEYS
+        assert item["status"] != ReconciliationStatus.CONCILIADA.value
 
 
-def _assert_sem_vazamento_caminho(texto_resposta: str, tmp_path: Path) -> None:
-    """Confirma que caminhos internos do sistema operacional não vazam na resposta."""
-    assert str(tmp_path) not in texto_resposta
-    assert str(tmp_path.resolve()) not in texto_resposta
-    assert str(RAIZ) not in texto_resposta
+def _assert_no_path_leak(response_text: str, tmp_path: Path) -> None:
+    """Confirma que caminhos internos do sistema operacional não vazam na resposta.
+    Confirms internal OS paths never leak in API error responses.
+    """
+    assert str(tmp_path) not in response_text
+    assert str(tmp_path.resolve()) not in response_text
+    assert str(ROOT_DIR) not in response_text
 
 
 @pytest.fixture()
-def cliente_api(tmp_path: Path) -> Iterator[TestClient]:
-    """Disponibiliza um TestClient isolado com diretórios e SQLite em ``tmp_path``."""
+def api_client(tmp_path: Path) -> Iterator[TestClient]:
+    """Disponibiliza um TestClient isolado com diretórios e SQLite em `tmp_path`.
+    Provides an isolated TestClient with directories and SQLite in `tmp_path`.
+    """
     cfg = Settings(
         app_env="test",
         log_level="INFO",
-        data_sample_dir=AMOSTRA,
+        data_sample_dir=SAMPLE_DIR,
         data_input_dir=tmp_path / "input",
         data_output_dir=tmp_path / "output",
         sqlite_db_path=tmp_path / "historico.db",
-        tolerancia_valor=Decimal("0.00"),
+        value_tolerance=Decimal("0.00"),
         api_host="127.0.0.1",
         api_port=8000,
     )
@@ -110,30 +120,30 @@ def cliente_api(tmp_path: Path) -> Iterator[TestClient]:
         app.dependency_overrides.clear()
 
 
-def test_health_retorna_status_ok_env_test_e_timestamp_iso(
-    cliente_api: TestClient,
+def test_health_returns_ok_test_env_and_iso_timestamp(
+    api_client: TestClient,
 ) -> None:
-    resposta = cliente_api.get("/health")
+    response = api_client.get("/health")
 
-    assert resposta.status_code == 200
-    dados = resposta.json()
-    assert dados["status"] == "ok"
-    assert dados["service"] == "batenota"
-    assert dados["env"] == "test"
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["service"] == "batenota"
+    assert data["env"] == "test"
 
-    instante = datetime.fromisoformat(dados["timestamp"])
-    assert instante.tzinfo is not None
+    timestamp = datetime.fromisoformat(data["timestamp"])
+    assert timestamp.tzinfo is not None
 
 
-def test_conciliar_sample_retorna_kpis_relatorios_e_respeita_lgpd(
-    cliente_api: TestClient,
+def test_reconcile_sample_returns_kpis_reports_and_respects_lgpd(
+    api_client: TestClient,
     tmp_path: Path,
 ) -> None:
-    resposta = cliente_api.post("/conciliar", json={"lote": "sample"})
+    response = api_client.post("/conciliar", json={"lote": "sample"})
 
-    assert resposta.status_code == 200
-    payload = resposta.json()
-    _validar_payload_lgpd(payload)
+    assert response.status_code == 200
+    payload = response.json()
+    _validate_lgpd_payload(payload)
 
     assert payload["lote"] == "sample"
     kpis = payload["kpis"]
@@ -144,53 +154,53 @@ def test_conciliar_sample_retorna_kpis_relatorios_e_respeita_lgpd(
     assert kpis["total_sem_correspondencia"] == 2
     assert len(payload["pendencias"]) == 7
 
-    dir_saida = (tmp_path / "output").resolve()
-    caminho_excel = payload["arquivos_gerados"]["caminho_excel"]
-    caminho_html = payload["arquivos_gerados"]["caminho_html"]
-    assert isinstance(caminho_excel, str) and caminho_excel
-    assert isinstance(caminho_html, str) and caminho_html
+    output_dir = (tmp_path / "output").resolve()
+    excel_path = payload["arquivos_gerados"]["caminho_excel"]
+    html_path = payload["arquivos_gerados"]["caminho_html"]
+    assert isinstance(excel_path, str) and excel_path
+    assert isinstance(html_path, str) and html_path
 
-    arquivo_excel = Path(caminho_excel)
-    arquivo_html = Path(caminho_html)
-    assert arquivo_excel.is_file()
-    assert arquivo_html.is_file()
-    assert arquivo_excel.suffix == ".xlsx"
-    assert arquivo_html.suffix == ".html"
-    assert arquivo_excel.resolve().is_relative_to(dir_saida)
-    assert arquivo_html.resolve().is_relative_to(dir_saida)
+    excel_file = Path(excel_path)
+    html_file = Path(html_path)
+    assert excel_file.is_file()
+    assert html_file.is_file()
+    assert excel_file.suffix == ".xlsx"
+    assert html_file.suffix == ".html"
+    assert excel_file.resolve().is_relative_to(output_dir)
+    assert html_file.resolve().is_relative_to(output_dir)
 
 
-def test_conciliar_sample_sem_gerar_relatorios(
-    cliente_api: TestClient,
+def test_reconcile_sample_without_reports(
+    api_client: TestClient,
     tmp_path: Path,
 ) -> None:
-    resposta = cliente_api.post(
+    response = api_client.post(
         "/conciliar",
         json={"lote": "sample", "gerar_relatorios": False},
     )
 
-    assert resposta.status_code == 200
-    payload = resposta.json()
-    _validar_payload_lgpd(payload)
+    assert response.status_code == 200
+    payload = response.json()
+    _validate_lgpd_payload(payload)
 
     assert payload["kpis"]["total_conciliadas"] == 13
     assert len(payload["pendencias"]) == 7
     assert payload["arquivos_gerados"]["caminho_excel"] is None
     assert payload["arquivos_gerados"]["caminho_html"] is None
 
-    dir_saida = tmp_path / "output"
-    assert list(dir_saida.iterdir()) == []
+    output_dir = tmp_path / "output"
+    assert list(output_dir.iterdir()) == []
 
 
-def test_conciliar_lote_em_input_dir_funciona_e_persistir_false_nao_grava(
-    cliente_api: TestClient,
+def test_reconcile_batch_in_input_dir_and_persist_false(
+    api_client: TestClient,
     tmp_path: Path,
 ) -> None:
-    pasta_lote = tmp_path / "input" / "lote_valido_01"
-    pasta_xmls = pasta_lote / "xmls"
-    pasta_xmls.mkdir(parents=True)
-    shutil.copy(AMOSTRA / "xmls" / "nfe_1001.xml", pasta_xmls / "nfe_1001.xml")
-    (pasta_lote / "financeiro.csv").write_text(
+    batch_dir = tmp_path / "input" / "lote_valido_01"
+    xml_dir = batch_dir / "xmls"
+    xml_dir.mkdir(parents=True)
+    shutil.copy(SAMPLE_DIR / "xmls" / "nfe_1001.xml", xml_dir / "nfe_1001.xml")
+    (batch_dir / "financial.csv").write_text(
         "id_lancamento,chave_nfe,numero_nf,serie,cnpj_emitente,fornecedor,"
         "data_vencimento,valor_lancado\n"
         "FIN-0001,35261110000001000190550010000010011079269199,1001,1,"
@@ -198,113 +208,113 @@ def test_conciliar_lote_em_input_dir_funciona_e_persistir_false_nao_grava(
         encoding="utf-8",
     )
 
-    primeira = cliente_api.post(
+    first = api_client.post(
         "/conciliar",
         json={"lote": "lote_valido_01", "gerar_relatorios": False, "persistir": False},
     )
-    segunda = cliente_api.post(
+    second = api_client.post(
         "/conciliar",
         json={"lote": "lote_valido_01", "gerar_relatorios": True, "persistir": False},
     )
 
-    assert primeira.status_code == 200
-    assert segunda.status_code == 200
-    payload = segunda.json()
-    _validar_payload_lgpd(payload)
+    assert first.status_code == 200
+    assert second.status_code == 200
+    payload = second.json()
+    _validate_lgpd_payload(payload)
     assert payload["lote"] == "lote_valido_01"
     assert payload["kpis"]["total_itens"] == 1
     assert payload["kpis"]["total_conciliadas"] == 1
     assert payload["pendencias"] == []
 
-    dir_saida = (tmp_path / "output").resolve()
-    assert Path(payload["arquivos_gerados"]["caminho_excel"]).resolve().is_relative_to(dir_saida)
-    assert Path(payload["arquivos_gerados"]["caminho_html"]).resolve().is_relative_to(dir_saida)
+    output_dir = (tmp_path / "output").resolve()
+    assert Path(payload["arquivos_gerados"]["caminho_excel"]).resolve().is_relative_to(output_dir)
+    assert Path(payload["arquivos_gerados"]["caminho_html"]).resolve().is_relative_to(output_dir)
 
 
-def test_conciliar_lote_inexistente_retorna_404_sem_vazar_caminho(
-    cliente_api: TestClient,
+def test_reconcile_missing_batch_returns_404_without_path_leak(
+    api_client: TestClient,
     tmp_path: Path,
 ) -> None:
-    resposta = cliente_api.post("/conciliar", json={"lote": "lote_nao_existe"})
+    response = api_client.post("/conciliar", json={"lote": "lote_nao_existe"})
 
-    assert resposta.status_code == 404
-    _assert_sem_vazamento_caminho(resposta.text, tmp_path)
+    assert response.status_code == 404
+    _assert_no_path_leak(response.text, tmp_path)
 
 
-def test_conciliar_pasta_sem_planilha_retorna_404_sem_vazar_caminho(
-    cliente_api: TestClient,
+def test_reconcile_folder_without_sheet_returns_404_without_path_leak(
+    api_client: TestClient,
     tmp_path: Path,
 ) -> None:
-    pasta_xmls = tmp_path / "input" / "lote_sem_financeiro" / "xmls"
-    pasta_xmls.mkdir(parents=True)
-    shutil.copy(AMOSTRA / "xmls" / "nfe_1001.xml", pasta_xmls / "nfe_1001.xml")
+    xml_dir = tmp_path / "input" / "lote_sem_financeiro" / "xmls"
+    xml_dir.mkdir(parents=True)
+    shutil.copy(SAMPLE_DIR / "xmls" / "nfe_1001.xml", xml_dir / "nfe_1001.xml")
 
-    resposta = cliente_api.post("/conciliar", json={"lote": "lote_sem_financeiro"})
+    response = api_client.post("/conciliar", json={"lote": "lote_sem_financeiro"})
 
-    assert resposta.status_code == 404
-    _assert_sem_vazamento_caminho(resposta.text, tmp_path)
+    assert response.status_code == 404
+    _assert_no_path_leak(response.text, tmp_path)
 
 
 @pytest.mark.parametrize(
-    "lote_invalido",
+    "invalid_batch",
     ["../sample", "../../etc", "a/b", "..\\sample", "", "   "],
 )
-def test_conciliar_rejeita_path_traversal_e_lote_vazio(
-    cliente_api: TestClient,
+def test_reconcile_rejects_path_traversal_and_empty_batch(
+    api_client: TestClient,
     tmp_path: Path,
-    lote_invalido: str,
+    invalid_batch: str,
 ) -> None:
-    resposta = cliente_api.post("/conciliar", json={"lote": lote_invalido})
+    response = api_client.post("/conciliar", json={"lote": invalid_batch})
 
-    assert resposta.status_code in (400, 422)
-    _assert_sem_vazamento_caminho(resposta.text, tmp_path)
+    assert response.status_code in (400, 422)
+    _assert_no_path_leak(response.text, tmp_path)
 
 
-def test_conciliar_rejeita_symlink_apontando_para_fora_de_input_dir(
-    cliente_api: TestClient,
+def test_reconcile_rejects_symlink_outside_input_dir(
+    api_client: TestClient,
     tmp_path: Path,
 ) -> None:
-    alvo_externo = tmp_path / "fora_de_input"
-    shutil.copytree(AMOSTRA, alvo_externo)
-    atalho = tmp_path / "input" / "atalho_externo"
-    atalho.symlink_to(alvo_externo, target_is_directory=True)
+    external_target = tmp_path / "fora_de_input"
+    shutil.copytree(SAMPLE_DIR, external_target)
+    symlink = tmp_path / "input" / "atalho_externo"
+    symlink.symlink_to(external_target, target_is_directory=True)
 
-    resposta = cliente_api.post("/conciliar", json={"lote": "atalho_externo"})
+    response = api_client.post("/conciliar", json={"lote": "atalho_externo"})
 
-    assert resposta.status_code in (400, 422)
-    _assert_sem_vazamento_caminho(resposta.text, tmp_path)
+    assert response.status_code in (400, 422)
+    _assert_no_path_leak(response.text, tmp_path)
 
 
-def test_segunda_chamada_sample_acusa_duplicidade_historica(
-    cliente_api: TestClient,
+def test_second_sample_call_flags_historical_duplicates(
+    api_client: TestClient,
 ) -> None:
-    primeira = cliente_api.post(
+    first = api_client.post(
         "/conciliar",
         json={"lote": "sample", "gerar_relatorios": False},
     )
-    assert primeira.status_code == 200
-    assert primeira.json()["kpis"]["total_conciliadas"] == 13
+    assert first.status_code == 200
+    assert first.json()["kpis"]["total_conciliadas"] == 13
 
-    segunda = cliente_api.post(
+    second = api_client.post(
         "/conciliar",
         json={"lote": "sample", "gerar_relatorios": False},
     )
-    assert segunda.status_code == 200
-    payload = segunda.json()
-    _validar_payload_lgpd(payload)
+    assert second.status_code == 200
+    payload = second.json()
+    _validate_lgpd_payload(payload)
 
     kpis = payload["kpis"]
     assert kpis["total_conciliadas"] == 0
     assert kpis["total_duplicadas_ou_invalidas"] == 19
 
-    duplicadas_historicas = [
+    historical_dups = [
         item
         for item in payload["pendencias"]
-        if item["status"] == StatusConciliacao.DUPLICADA_OU_INVALIDA.value
+        if item["status"] == ReconciliationStatus.DUPLICADA_OU_INVALIDA.value
         and item["origem"] == "APENAS_XML"
     ]
-    assert len(duplicadas_historicas) == 17
+    assert len(historical_dups) == 17
     assert all(
         "já processada no lote 'sample'" in item["motivo"]
-        for item in duplicadas_historicas
+        for item in historical_dups
     )

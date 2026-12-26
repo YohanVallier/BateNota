@@ -1,4 +1,6 @@
-"""Testes da camada de parsers seguros (NF-e XML e financeiro)."""
+"""Testes da camada de parsers seguros (NF-e XML e financeiro).
+Tests for the secure input parser layer (NF-e XML and financial spreadsheets).
+"""
 
 from __future__ import annotations
 
@@ -9,40 +11,40 @@ from pathlib import Path
 import pytest
 from openpyxl import Workbook
 
-from src.models.nfe import ErroLeituraXml, NotaFiscal
-from src.parsers import FinanceiroParser, NFeXmlParser, parse_financeiro
+from src.models.nfe import Invoice, XmlReadError
+from src.parsers import FinancialParser, NFeXmlParser, parse_financial
 
-RAIZ = Path(__file__).resolve().parents[1]
-AMOSTRA = RAIZ / "data" / "sample"
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SAMPLE_DIR = ROOT_DIR / "data" / "sample"
 NS_NFE = "http://www.portalfiscal.inf.br/nfe"
-CHAVE_44 = "35261110000001000190550010000010011079269199"
+KEY_44 = "35261110000001000190550010000010011079269199"
 
 
-def _gravar(diretorio: Path, nome: str, conteudo: str) -> Path:
-    destino = diretorio / nome
-    destino.write_text(conteudo, encoding="utf-8")
-    return destino
+def _write_file(directory: Path, name: str, content: str) -> Path:
+    dest = directory / name
+    dest.write_text(content, encoding="utf-8")
+    return dest
 
 
 def _xml_nfe(
     *,
     mod: str = "55",
-    valor: str | None = "1250.40",
-    data_tag: str = "<dhEmi>2026-11-01T10:30:00-03:00</dhEmi>",
-    envelopar: bool = True,
-    cnpj_emitente: str = "10.000.001/0001-90",
+    amount: str | None = "1250.40",
+    date_tag: str = "<dhEmi>2026-11-01T10:30:00-03:00</dhEmi>",
+    wrap: bool = True,
+    issuer_cnpj: str = "10.000.001/0001-90",
 ) -> str:
-    bloco_valor = f"<vNF>{valor}</vNF>" if valor is not None else "<vProd>10.00</vProd>"
-    corpo = f"""<NFe xmlns="{NS_NFE}">
-  <infNFe Id="NFe{CHAVE_44}" versao="4.00">
+    amount_block = f"<vNF>{amount}</vNF>" if amount is not None else "<vProd>10.00</vProd>"
+    body = f"""<NFe xmlns="{NS_NFE}">
+  <infNFe Id="NFe{KEY_44}" versao="4.00">
     <ide>
       <mod>{mod}</mod>
       <serie>1</serie>
       <nNF>1001</nNF>
-      {data_tag}
+      {date_tag}
     </ide>
     <emit>
-      <CNPJ>{cnpj_emitente}</CNPJ>
+      <CNPJ>{issuer_cnpj}</CNPJ>
       <xNome>DISTRIBUIDORA EXEMPLO ALFA LTDA</xNome>
     </emit>
     <dest>
@@ -51,97 +53,97 @@ def _xml_nfe(
     </dest>
     <total>
       <ICMSTot>
-        {bloco_valor}
+        {amount_block}
       </ICMSTot>
     </total>
   </infNFe>
 </NFe>"""
-    if not envelopar:
-        return f'<?xml version="1.0" encoding="UTF-8"?>\n{corpo}\n'
+    if not wrap:
+        return f'<?xml version="1.0" encoding="UTF-8"?>\n{body}\n'
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <nfeProc xmlns="{NS_NFE}" versao="4.00">
-  {corpo}
+  {body}
   <protNFe versao="4.00">
     <infProt>
-      <chNFe>{CHAVE_44}</chNFe>
+      <chNFe>{KEY_44}</chNFe>
     </infProt>
   </protNFe>
 </nfeProc>
 """
 
 
-def test_xml_nfe_55_valido_decimal_chave_e_cnpj(tmp_path: Path) -> None:
-    arquivo = _gravar(tmp_path, "nota_valida.xml", _xml_nfe())
+def test_valid_nfe_55_xml_decimal_key_and_cnpj(tmp_path: Path) -> None:
+    file_path = _write_file(tmp_path, "valid_invoice.xml", _xml_nfe())
 
-    resultado = NFeXmlParser().parse_file(arquivo)
+    result = NFeXmlParser().parse_file(file_path)
 
-    assert isinstance(resultado, NotaFiscal)
-    assert type(resultado.valor_total) is Decimal
-    assert resultado.valor_total == Decimal("1250.40")
-    assert resultado.valor_total.as_tuple().exponent == -2
-    assert resultado.chave_acesso == CHAVE_44
-    assert len(resultado.chave_acesso) == 44
-    assert resultado.emitente_cnpj == "10000001000190"
-    assert resultado.destinatario_cnpj == "11222333000181"
-    assert resultado.numero == 1001
-    assert resultado.serie == 1
-    assert resultado.data_emissao == date(2026, 11, 1)
-    assert resultado.arquivo_origem == "nota_valida.xml"
-    assert "/" not in resultado.arquivo_origem
+    assert isinstance(result, Invoice)
+    assert type(result.total_amount) is Decimal
+    assert result.total_amount == Decimal("1250.40")
+    assert result.total_amount.as_tuple().exponent == -2
+    assert result.access_key == KEY_44
+    assert len(result.access_key) == 44
+    assert result.issuer_cnpj == "10000001000190"
+    assert result.recipient_cnpj == "11222333000181"
+    assert result.number == 1001
+    assert result.series == 1
+    assert result.issue_date == date(2026, 11, 1)
+    assert result.source_file == "valid_invoice.xml"
+    assert "/" not in result.source_file
 
 
-def test_xml_nfe_direto_usa_demi_e_id_da_chave(tmp_path: Path) -> None:
-    arquivo = _gravar(
+def test_direct_nfe_xml_uses_demi_and_id_key(tmp_path: Path) -> None:
+    file_path = _write_file(
         tmp_path,
-        "nfe_direta.xml",
-        _xml_nfe(envelopar=False, data_tag="<dEmi>2026-11-01</dEmi>"),
+        "direct_nfe.xml",
+        _xml_nfe(wrap=False, date_tag="<dEmi>2026-11-01</dEmi>"),
     )
 
-    resultado = NFeXmlParser().parse_file(arquivo)
+    result = NFeXmlParser().parse_file(file_path)
 
-    assert isinstance(resultado, NotaFiscal)
-    assert resultado.chave_acesso == CHAVE_44
-    assert resultado.data_emissao == date(2026, 11, 1)
-    assert resultado.valor_total == Decimal("1250.40")
+    assert isinstance(result, Invoice)
+    assert result.access_key == KEY_44
+    assert result.issue_date == date(2026, 11, 1)
+    assert result.total_amount == Decimal("1250.40")
 
 
-def test_xml_corrompido_retorna_erro_sem_excecao(tmp_path: Path) -> None:
-    truncado = (
+def test_corrupted_xml_returns_error_without_exception(tmp_path: Path) -> None:
+    truncated = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<nfeProc xmlns="{NS_NFE}">\n'
         "  <NFe><infNFe><ide><mod>55</mod>\n"
-        "<!-- truncado -->"
+        "<!-- truncated -->"
     )
-    arquivo = _gravar(tmp_path, "nfe_truncada.xml", truncado)
+    file_path = _write_file(tmp_path, "truncated_nfe.xml", truncated)
 
-    resultado = NFeXmlParser().parse_file(arquivo)
+    result = NFeXmlParser().parse_file(file_path)
 
-    assert isinstance(resultado, ErroLeituraXml)
-    assert resultado.arquivo_origem == "nfe_truncada.xml"
-    assert resultado.motivo
+    assert isinstance(result, XmlReadError)
+    assert result.source_file == "truncated_nfe.xml"
+    assert result.reason
 
 
-def test_xml_sem_vnf_ou_modelo_diferente_de_55(tmp_path: Path) -> None:
-    sem_valor = _gravar(tmp_path, "sem_vnf.xml", _xml_nfe(valor=None))
-    outro_modelo = _gravar(tmp_path, "modelo_65.xml", _xml_nfe(mod="65"))
+def test_xml_missing_vnf_or_non_55_model(tmp_path: Path) -> None:
+    missing_amount = _write_file(tmp_path, "no_vnf.xml", _xml_nfe(amount=None))
+    other_model = _write_file(tmp_path, "model_65.xml", _xml_nfe(mod="65"))
     parser = NFeXmlParser()
 
-    erro_valor = parser.parse_file(sem_valor)
-    erro_modelo = parser.parse_file(outro_modelo)
+    amount_err = parser.parse_file(missing_amount)
+    model_err = parser.parse_file(other_model)
 
-    assert isinstance(erro_valor, ErroLeituraXml)
-    assert "vNF" in erro_valor.motivo
-    assert isinstance(erro_modelo, ErroLeituraXml)
-    assert "55" in erro_modelo.motivo
+    assert isinstance(amount_err, XmlReadError)
+    assert "vNF" in amount_err.reason
+    assert isinstance(model_err, XmlReadError)
+    assert "55" in model_err.reason
 
 
-def test_xxe_bloqueado_sem_vazar_passwd(tmp_path: Path) -> None:
-    malicioso = f"""<?xml version="1.0" encoding="UTF-8"?>
+def test_xxe_blocked_without_leaking_passwd(tmp_path: Path) -> None:
+    malicious = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE nfe [
   <!ENTITY xxe SYSTEM "file:///etc/passwd">
 ]>
 <NFe xmlns="{NS_NFE}">
-  <infNFe Id="NFe{CHAVE_44}">
+  <infNFe Id="NFe{KEY_44}">
     <ide><mod>55</mod><serie>1</serie><nNF>1</nNF><dEmi>2026-11-01</dEmi></ide>
     <emit><CNPJ>10000001000190</CNPJ><xNome>&xxe;</xNome></emit>
     <dest><CNPJ>11222333000181</CNPJ><xNome>DESTINO</xNome></dest>
@@ -149,94 +151,92 @@ def test_xxe_bloqueado_sem_vazar_passwd(tmp_path: Path) -> None:
   </infNFe>
 </NFe>
 """
-    arquivo = _gravar(tmp_path, "xxe.xml", malicioso)
+    file_path = _write_file(tmp_path, "xxe.xml", malicious)
 
-    resultado = NFeXmlParser().parse_file(arquivo)
+    result = NFeXmlParser().parse_file(file_path)
 
-    assert isinstance(resultado, ErroLeituraXml)
-    texto = f"{resultado.motivo} {resultado.arquivo_origem}"
-    assert "root:" not in texto
-    assert "/etc/passwd" not in texto
-    assert "DOCTYPE" in resultado.motivo or "ENTITY" in resultado.motivo
+    assert isinstance(result, XmlReadError)
+    text = f"{result.reason} {result.source_file}"
+    assert "root:" not in text
+    assert "/etc/passwd" not in text
+    assert "DOCTYPE" in result.reason or "ENTITY" in result.reason
 
 
-def test_amostra_xmls_dezessete_notas_e_dois_erros() -> None:
-    xmls = AMOSTRA / "xmls"
-    arquivos = sorted(item.name for item in xmls.glob("*.xml"))
-    assert len(arquivos) == 19
+def test_sample_xmls_seventeen_invoices_and_two_errors() -> None:
+    xml_dir = SAMPLE_DIR / "xmls"
+    filenames = sorted(item.name for item in xml_dir.glob("*.xml"))
+    assert len(filenames) == 19
 
-    notas, erros = NFeXmlParser().parse_directory(xmls)
+    invoices, errors = NFeXmlParser().parse_directory(xml_dir)
 
-    assert len(notas) == 17
-    assert len(erros) == 2
-    assert [nota.arquivo_origem for nota in notas] == [
-        nome for nome in arquivos if nome not in {
-            "nfe_9001_corrompida.xml",
-            "nfe_9002_invalida_sem_valor.xml",
-        }
-    ]
-    assert {erro.arquivo_origem for erro in erros} == {
-        "nfe_9001_corrompida.xml",
-        "nfe_9002_invalida_sem_valor.xml",
+    assert len(invoices) == 17
+    assert len(errors) == 2
+    expected_invalid = {
+        "nfe_9001_corrupted.xml",
+        "nfe_9002_invalid_no_amount.xml",
     }
-    nota_1001 = notas[0]
-    assert nota_1001.arquivo_origem == "nfe_1001.xml"
-    assert nota_1001.valor_total == Decimal("1250.40")
-    assert type(nota_1001.valor_total) is Decimal
-    assert all(len(nota.chave_acesso) == 44 for nota in notas)
-    assert all(nota.emitente_cnpj.isdigit() and len(nota.emitente_cnpj) == 14 for nota in notas)
-    nota_1014 = next(nota for nota in notas if nota.numero == 1014)
-    assert nota_1014.valor_total == Decimal("1432.10")
+    assert [inv.source_file for inv in invoices] == [
+        name for name in filenames if name not in expected_invalid
+    ]
+    assert {err.source_file for err in errors} == expected_invalid
+    invoice_1001 = invoices[0]
+    assert invoice_1001.source_file == "nfe_1001.xml"
+    assert invoice_1001.total_amount == Decimal("1250.40")
+    assert type(invoice_1001.total_amount) is Decimal
+    assert all(len(inv.access_key) == 44 for inv in invoices)
+    assert all(inv.issuer_cnpj.isdigit() and len(inv.issuer_cnpj) == 14 for inv in invoices)
+    invoice_1014 = next(inv for inv in invoices if inv.number == 1014)
+    assert invoice_1014.total_amount == Decimal("1432.10")
 
 
-def test_financeiro_csv_amostra_dezesseis_lancamentos() -> None:
-    lancamentos = FinanceiroParser().parse(AMOSTRA / "financeiro.csv")
+def test_sample_financial_csv_sixteen_entries() -> None:
+    entries = FinancialParser().parse(SAMPLE_DIR / "financial.csv")
 
-    assert len(lancamentos) == 16
-    por_id = {item.id_lancamento: item for item in lancamentos}
-    assert por_id["FIN-0001"].valor_lancado == Decimal("1250.40")
-    assert type(por_id["FIN-0001"].valor_lancado) is Decimal
-    assert por_id["FIN-0001"].valor_lancado.as_tuple().exponent == -2
-    assert por_id["FIN-0014"].valor_lancado == Decimal("1432.13")
-    assert por_id["FIN-0002"].cnpj_emitente == "20000002000198"
-    assert por_id["FIN-0001"].chave_nfe is not None
-    assert len(por_id["FIN-0001"].chave_nfe or "") == 44
-    for identificador in ("FIN-0010", "FIN-0011", "FIN-0012", "FIN-0016"):
-        assert por_id[identificador].chave_nfe is None
-    assert all(type(item.valor_lancado) is Decimal for item in lancamentos)
+    assert len(entries) == 16
+    by_id = {item.entry_id: item for item in entries}
+    assert by_id["FIN-0001"].entry_amount == Decimal("1250.40")
+    assert type(by_id["FIN-0001"].entry_amount) is Decimal
+    assert by_id["FIN-0001"].entry_amount.as_tuple().exponent == -2
+    assert by_id["FIN-0014"].entry_amount == Decimal("1432.13")
+    assert by_id["FIN-0002"].issuer_cnpj == "20000002000198"
+    assert by_id["FIN-0001"].nfe_key is not None
+    assert len(by_id["FIN-0001"].nfe_key or "") == 44
+    for entry_id in ("FIN-0010", "FIN-0011", "FIN-0012", "FIN-0016"):
+        assert by_id[entry_id].nfe_key is None
+    assert all(type(item.entry_amount) is Decimal for item in entries)
 
 
-def test_financeiro_preserva_zeros_informa_linha_e_le_xlsx(tmp_path: Path) -> None:
-    chave_com_zero = "0" + ("1234567890" * 4) + "123"
-    assert len(chave_com_zero) == 44
+def test_financial_preserves_leading_zeros_reports_row_and_reads_xlsx(tmp_path: Path) -> None:
+    key_with_zero = "0" + ("1234567890" * 4) + "123"
+    assert len(key_with_zero) == 44
 
-    cabecalho = (
+    header = (
         "id_lancamento;numero_nf;cnpj_emitente;fornecedor;"
         "data_vencimento;valor_lancado;chave_nfe\n"
     )
-    linha_ok = (
-        f"FIN-Z;10;01234567000195;FORNECEDOR ZERO;01/11/2026;1.250,40;{chave_com_zero}\n"
+    valid_row = (
+        f"FIN-Z;10;01234567000195;FORNECEDOR ZERO;01/11/2026;1.250,40;{key_with_zero}\n"
     )
-    csv_ok = tmp_path / "financeiro_ok.csv"
-    csv_ok.write_text(cabecalho + linha_ok + "\n", encoding="utf-8-sig")
+    good_csv = tmp_path / "financial_ok.csv"
+    good_csv.write_text(header + valid_row + "\n", encoding="utf-8-sig")
 
-    lidos = parse_financeiro(csv_ok)
-    assert len(lidos) == 1
-    assert lidos[0].cnpj_emitente == "01234567000195"
-    assert lidos[0].chave_nfe == chave_com_zero
-    assert lidos[0].valor_lancado == Decimal("1250.40")
-    assert lidos[0].data_vencimento == date(2026, 11, 1)
+    parsed = parse_financial(good_csv)
+    assert len(parsed) == 1
+    assert parsed[0].issuer_cnpj == "01234567000195"
+    assert parsed[0].nfe_key == key_with_zero
+    assert parsed[0].entry_amount == Decimal("1250.40")
+    assert parsed[0].due_date == date(2026, 11, 1)
 
-    csv_ruim = tmp_path / "financeiro_ruim.csv"
-    csv_ruim.write_text(cabecalho + linha_ok + "\n" + "FIN-BAD;;;;;;\n", encoding="utf-8-sig")
+    bad_csv = tmp_path / "financial_bad.csv"
+    bad_csv.write_text(header + valid_row + "\n" + "FIN-BAD;;;;;;\n", encoding="utf-8-sig")
     with pytest.raises(ValueError, match=r"Linha 4 inválida"):
-        FinanceiroParser().parse(csv_ruim)
+        FinancialParser().parse(bad_csv)
 
-    planilha = tmp_path / "financeiro.xlsx"
-    livro = Workbook()
-    aba = livro.active
-    assert aba is not None
-    aba.append(
+    xlsx_path = tmp_path / "financial.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
         [
             "id_lancamento",
             "numero_nf",
@@ -247,7 +247,7 @@ def test_financeiro_preserva_zeros_informa_linha_e_le_xlsx(tmp_path: Path) -> No
             "chave_nfe",
         ]
     )
-    aba.append(
+    sheet.append(
         [
             "FIN-X",
             "11",
@@ -255,14 +255,14 @@ def test_financeiro_preserva_zeros_informa_linha_e_le_xlsx(tmp_path: Path) -> No
             "FORNECEDOR XLSX",
             "2026-11-02",
             "10.50",
-            chave_com_zero,
+            key_with_zero,
         ]
     )
-    livro.save(planilha)
+    workbook.save(xlsx_path)
 
-    do_xlsx = FinanceiroParser().parse(planilha)
-    assert len(do_xlsx) == 1
-    assert do_xlsx[0].cnpj_emitente == "01234567000195"
-    assert do_xlsx[0].chave_nfe == chave_com_zero
-    assert do_xlsx[0].valor_lancado == Decimal("10.50")
-    assert type(do_xlsx[0].valor_lancado) is Decimal
+    from_xlsx = FinancialParser().parse(xlsx_path)
+    assert len(from_xlsx) == 1
+    assert from_xlsx[0].issuer_cnpj == "01234567000195"
+    assert from_xlsx[0].nfe_key == key_with_zero
+    assert from_xlsx[0].entry_amount == Decimal("10.50")
+    assert type(from_xlsx[0].entry_amount) is Decimal

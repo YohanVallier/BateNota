@@ -1,4 +1,6 @@
-"""Testes dos relatórios locais. Saída só em tmp_path; histórico em memória."""
+"""Testes dos relatórios locais. Saída só em tmp_path; histórico em memória.
+Tests for local reports. Outputs go to tmp_path only; history stays in memory.
+"""
 
 from __future__ import annotations
 
@@ -9,196 +11,196 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
-from src.models.resultado import ItemConciliado, ResumoLote, StatusConciliacao
+from src.models.result import BatchSummary, ReconciledItem, ReconciliationStatus
 from src.reporters import ExcelReporter, HtmlReporter
-from src.reporters.html_reporter import formatar_money_br
-from src.services import ConciliadorService
+from src.reporters.html_reporter import format_money_br
+from src.services import ReconcilerService
 from src.storage.sqlite_repo import SqliteRepository
 
-RAIZ = Path(__file__).resolve().parents[1]
-AMOSTRA = RAIZ / "data" / "sample"
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SAMPLE_DIR = ROOT_DIR / "data" / "sample"
 
-_NOME_EXCEL = re.compile(r"batenota_[A-Za-z0-9_-]+_\d{8}_\d{6}\.xlsx")
-_NOME_HTML = re.compile(r"batenota_[A-Za-z0-9_-]+_\d{8}_\d{6}\.html")
+_EXCEL_NAME_RE = re.compile(r"batenota_[A-Za-z0-9_-]+_\d{8}_\d{6}\.xlsx")
+_HTML_NAME_RE = re.compile(r"batenota_[A-Za-z0-9_-]+_\d{8}_\d{6}\.html")
 
-_CORES_PENDENCIA = {
+_PENDING_COLORS = {
     "DIVERGENCIA_VALOR": "FEF3C7",
     "DUPLICADA_OU_INVALIDA": "FEE2E2",
     "SEM_CORRESPONDENCIA": "E0E7FF",
 }
 
 
-def _resumo_amostra(lote: str = "lote-amostra") -> ResumoLote:
+def _sample_summary(batch: str = "lote-amostra") -> BatchSummary:
     with SqliteRepository(":memory:") as repo:
-        return ConciliadorService(
+        return ReconcilerService(
             repo,
-            tolerancia_valor=Decimal("0.00"),
-        ).processar_diretorio(lote, AMOSTRA, persistir=False)
+            value_tolerance=Decimal("0.00"),
+        ).process_directory(batch, SAMPLE_DIR, persist=False)
 
 
-def _cor_rgb(celula: object) -> str:
-    rgb = getattr(getattr(celula, "fill", None), "fgColor", None)
-    texto = "" if rgb is None or rgb.rgb is None else str(rgb.rgb)
-    return texto[-6:].upper()
+def _cell_rgb(cell: object) -> str:
+    rgb = getattr(getattr(cell, "fill", None), "fgColor", None)
+    text = "" if rgb is None or rgb.rgb is None else str(rgb.rgb)
+    return text[-6:].upper()
 
 
-def test_formatar_money_br_padrao_e_recusa_float() -> None:
-    assert formatar_money_br(Decimal("1250.40")) == "R$ 1.250,40"
-    assert formatar_money_br(Decimal("-5")) == "-R$ 5,00"
-    assert formatar_money_br(None) == "-"
+def test_format_money_br_standard_and_rejects_float() -> None:
+    assert format_money_br(Decimal("1250.40")) == "R$ 1.250,40"
+    assert format_money_br(Decimal("-5")) == "-R$ 5,00"
+    assert format_money_br(None) == "-"
     with pytest.raises(TypeError):
-        formatar_money_br(1.5)  # type: ignore[arg-type]
+        format_money_br(1.5)  # type: ignore[arg-type]
 
 
-def test_excel_amostra_abas_contagens_e_moeda(tmp_path: Path) -> None:
-    resumo = _resumo_amostra()
-    caminho = ExcelReporter().gerar(resumo, tmp_path)
+def test_excel_sample_sheets_counts_and_currency(tmp_path: Path) -> None:
+    summary = _sample_summary()
+    path = ExcelReporter().generate(summary, tmp_path)
 
-    assert caminho.exists()
-    assert caminho.parent.resolve() == tmp_path.resolve()
-    assert _NOME_EXCEL.fullmatch(caminho.name)
-    assert caminho.resolve().is_relative_to(tmp_path.resolve())
+    assert path.exists()
+    assert path.parent.resolve() == tmp_path.resolve()
+    assert _EXCEL_NAME_RE.fullmatch(path.name)
+    assert path.resolve().is_relative_to(tmp_path.resolve())
 
-    planilha = load_workbook(caminho)
+    workbook = load_workbook(path)
     try:
-        assert planilha.sheetnames == ["Resumo_Gerencial", "Pendencias", "Conciliadas"]
-        assert planilha["Resumo_Gerencial"]["A1"].value == (
+        assert workbook.sheetnames == ["Resumo_Gerencial", "Pendencias", "Conciliadas"]
+        assert workbook["Resumo_Gerencial"]["A1"].value == (
             "BateNota — Relatório de Conciliação de NF-e"
         )
 
-        pendencias = planilha["Pendencias"]
-        conciliadas = planilha["Conciliadas"]
-        assert pendencias.max_row == 8
-        assert conciliadas.max_row == 14
-        assert pendencias.freeze_panes == "A2"
-        assert conciliadas.freeze_panes == "A2"
-        assert pendencias.auto_filter.ref == "A1:M8"
-        assert conciliadas.auto_filter.ref == "A1:M14"
+        pending_sheet = workbook["Pendencias"]
+        reconciled_sheet = workbook["Conciliadas"]
+        assert pending_sheet.max_row == 8
+        assert reconciled_sheet.max_row == 14
+        assert pending_sheet.freeze_panes == "A2"
+        assert reconciled_sheet.freeze_panes == "A2"
+        assert pending_sheet.auto_filter.ref == "A1:M8"
+        assert reconciled_sheet.auto_filter.ref == "A1:M14"
 
-        cabecalho = [celula.value for celula in pendencias[1]]
-        assert cabecalho == [celula.value for celula in conciliadas[1]]
-        assert cabecalho[0] == "Status"
-        assert cabecalho[4] == "Fornecedor"
-        assert cabecalho[9] == "Diferença"
+        header = [cell.value for cell in pending_sheet[1]]
+        assert header == [cell.value for cell in reconciled_sheet[1]]
+        assert header[0] == "Status"
+        assert header[4] == "Fornecedor"
+        assert header[9] == "Diferença"
 
-        viu_moeda = False
-        viu_negativo = False
-        for aba in (pendencias, conciliadas):
-            for linha in aba.iter_rows(min_row=2, min_col=8, max_col=10):
-                for celula in linha:
-                    if celula.value is None:
+        saw_money = False
+        saw_negative = False
+        for sheet in (pending_sheet, reconciled_sheet):
+            for row in sheet.iter_rows(min_row=2, min_col=8, max_col=10):
+                for cell in row:
+                    if cell.value is None:
                         continue
-                    assert isinstance(celula.value, (int, float, Decimal))
-                    assert not isinstance(celula.value, str)
-                    assert "R$" in celula.number_format
-                    viu_moeda = True
-                    if celula.column == 10 and celula.value < 0:
-                        viu_negativo = True
-        assert viu_moeda
-        assert viu_negativo
+                    assert isinstance(cell.value, (int, float, Decimal))
+                    assert not isinstance(cell.value, str)
+                    assert "R$" in cell.number_format
+                    saw_money = True
+                    if cell.column == 10 and cell.value < 0:
+                        saw_negative = True
+        assert saw_money
+        assert saw_negative
 
-        vistos: set[str] = set()
-        for linha in pendencias.iter_rows(min_row=2, max_col=1):
-            status = linha[0].value
-            assert status in _CORES_PENDENCIA
-            assert _cor_rgb(linha[0]) == _CORES_PENDENCIA[status]
-            vistos.add(str(status))
-        assert vistos == set(_CORES_PENDENCIA)
+        seen_statuses: set[str] = set()
+        for row in pending_sheet.iter_rows(min_row=2, max_col=1):
+            status_val = row[0].value
+            assert status_val in _PENDING_COLORS
+            assert _cell_rgb(row[0]) == _PENDING_COLORS[status_val]
+            seen_statuses.add(str(status_val))
+        assert seen_statuses == set(_PENDING_COLORS)
 
-        for aba in (pendencias, conciliadas, planilha["Resumo_Gerencial"]):
-            for letra in aba.column_dimensions.values():
-                if letra.width is None:
+        for sheet in (pending_sheet, reconciled_sheet, workbook["Resumo_Gerencial"]):
+            for dim in sheet.column_dimensions.values():
+                if dim.width is None:
                     continue
-                assert 12 <= letra.width <= 48
+                assert 12 <= dim.width <= 48
     finally:
-        planilha.close()
+        workbook.close()
 
 
-def test_excel_formula_injection_prefixa_apostrofo(tmp_path: Path) -> None:
+def test_excel_formula_injection_prefixes_apostrophe(tmp_path: Path) -> None:
     payload = "=CMD|' /C calc'!A0"
-    item = ItemConciliado(
-        status=StatusConciliacao.DIVERGENCIA_VALOR,
-        origem="XML_E_FINANCEIRO",
-        motivo="Tentativa de fórmula na célula de fornecedor.",
-        fornecedor=payload,
-        numero_nf=9000,
-        serie=1,
-        valor_xml=Decimal("10.00"),
-        valor_financeiro=Decimal("15.00"),
-        diferenca_valor=Decimal("-5.00"),
+    item = ReconciledItem(
+        status=ReconciliationStatus.DIVERGENCIA_VALOR,
+        origin="XML_E_FINANCEIRO",
+        reason="Tentativa de fórmula na célula de fornecedor.",
+        supplier=payload,
+        invoice_number=9000,
+        series=1,
+        xml_amount=Decimal("10.00"),
+        financial_amount=Decimal("15.00"),
+        amount_diff=Decimal("-5.00"),
     )
-    resumo = ResumoLote.criar(lote="injecao", itens=[item])
-    caminho = ExcelReporter().gerar(resumo, tmp_path)
+    summary = BatchSummary.create(batch="injecao", items=[item])
+    path = ExcelReporter().generate(summary, tmp_path)
 
-    planilha = load_workbook(caminho)
+    workbook = load_workbook(path)
     try:
-        fornecedor = planilha["Pendencias"]["E2"].value
-        assert isinstance(fornecedor, str)
-        assert fornecedor.startswith("'")
-        assert fornecedor == "'" + payload
+        supplier = workbook["Pendencias"]["E2"].value
+        assert isinstance(supplier, str)
+        assert supplier.startswith("'")
+        assert supplier == "'" + payload
 
-        diferenca = planilha["Pendencias"]["J2"].value
-        assert isinstance(diferenca, (int, float, Decimal))
-        assert not isinstance(diferenca, str)
-        assert diferenca < 0
-        assert "R$" in planilha["Pendencias"]["J2"].number_format
+        diff = workbook["Pendencias"]["J2"].value
+        assert isinstance(diff, (int, float, Decimal))
+        assert not isinstance(diff, str)
+        assert diff < 0
+        assert "R$" in workbook["Pendencias"]["J2"].number_format
     finally:
-        planilha.close()
+        workbook.close()
 
 
-def test_html_amostra_contem_totais_e_moeda_br(tmp_path: Path) -> None:
-    resumo = _resumo_amostra()
-    caminho = HtmlReporter().gerar(resumo, tmp_path)
-    html = caminho.read_text(encoding="utf-8")
+def test_html_sample_contains_totals_and_br_currency(tmp_path: Path) -> None:
+    summary = _sample_summary()
+    path = HtmlReporter().generate(summary, tmp_path)
+    html = path.read_text(encoding="utf-8")
 
-    assert caminho.exists()
-    assert caminho.parent.resolve() == tmp_path.resolve()
-    assert _NOME_HTML.fullmatch(caminho.name)
+    assert path.exists()
+    assert path.parent.resolve() == tmp_path.resolve()
+    assert _HTML_NAME_RE.fullmatch(path.name)
     assert "BateNota" in html
     assert "Total Itens" in html
-    assert str(resumo.total_itens) in html
-    assert str(resumo.total_conciliadas) in html
+    assert str(summary.total_items) in html
+    assert str(summary.total_reconciled) in html
     assert "Pendências (Ação Necessária)" in html
-    assert formatar_money_br(resumo.valor_total_xml) in html
-    assert formatar_money_br(resumo.valor_total_financeiro) in html
-    assert formatar_money_br(resumo.valor_total_conciliado) in html
+    assert format_money_br(summary.total_xml_amount) in html
+    assert format_money_br(summary.total_financial_amount) in html
+    assert format_money_br(summary.total_reconciled_amount) in html
     assert "-R$ 5,00" in html
     assert "-R$ 0,03" in html
     assert "@media print" in html
 
 
-def test_html_escapa_xss_no_fornecedor(tmp_path: Path) -> None:
-    item = ItemConciliado(
-        status=StatusConciliacao.SEM_CORRESPONDENCIA,
-        origem="APENAS_XML",
-        motivo="Fornecedor com marcação perigosa.",
-        fornecedor="<script>alert('xss')</script>",
-        arquivo_xml="nfe_xss.xml",
+def test_html_escapes_xss_in_supplier(tmp_path: Path) -> None:
+    item = ReconciledItem(
+        status=ReconciliationStatus.SEM_CORRESPONDENCIA,
+        origin="APENAS_XML",
+        reason="Fornecedor com marcação perigosa.",
+        supplier="<script>alert('xss')</script>",
+        xml_file="nfe_xss.xml",
     )
-    resumo = ResumoLote.criar(lote="xss-lote", itens=[item])
-    caminho = HtmlReporter().gerar(resumo, tmp_path)
-    html = caminho.read_text(encoding="utf-8")
+    summary = BatchSummary.create(batch="xss-lote", items=[item])
+    path = HtmlReporter().generate(summary, tmp_path)
+    html = path.read_text(encoding="utf-8")
 
     assert "&lt;script&gt;" in html
     assert "<script>" not in html
     assert "<script>" not in html.lower()
 
 
-def test_lote_malicioso_fica_dentro_do_tmp_path(tmp_path: Path) -> None:
-    resumo = _resumo_amostra("../../evil/lote")
-    excel = ExcelReporter().gerar(resumo, tmp_path)
-    html = HtmlReporter().gerar(resumo, tmp_path)
+def test_malicious_batch_stays_inside_tmp_path(tmp_path: Path) -> None:
+    summary = _sample_summary("../../evil/lote")
+    excel = ExcelReporter().generate(summary, tmp_path)
+    html = HtmlReporter().generate(summary, tmp_path)
     base = tmp_path.resolve()
 
-    for caminho in (excel, html):
-        resolvido = caminho.resolve()
-        assert resolvido.is_relative_to(base)
-        assert resolvido.parent == base
-        assert ".." not in caminho.name
-        assert "/" not in caminho.name
-        assert "\\" not in caminho.name
+    for path in (excel, html):
+        resolved = path.resolve()
+        assert resolved.is_relative_to(base)
+        assert resolved.parent == base
+        assert ".." not in path.name
+        assert "/" not in path.name
+        assert "\\" not in path.name
 
-    assert _NOME_EXCEL.fullmatch(excel.name)
-    assert _NOME_HTML.fullmatch(html.name)
+    assert _EXCEL_NAME_RE.fullmatch(excel.name)
+    assert _HTML_NAME_RE.fullmatch(html.name)
     assert "evil_lote" in excel.name
     assert "evil_lote" in html.name

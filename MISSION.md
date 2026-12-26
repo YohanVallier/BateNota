@@ -1,19 +1,19 @@
-# Mission: Ler o BateNota o suficiente para corrigir o que a IA não vê
+# Mission: Entender arquitetura, código e boas práticas do BateNota
 
 ## Why
-Você constrói com IA, mas precisa enxergar o sistema como um todo para detectar erros, lacunas e decisões ruins que a própria IA deixa passar. Sem esse olhar, você só delega — não desenvolve.
+Entender como o BateNota funciona de ponta a ponta — da arquitetura em camadas às decisões técnicas dentro de cada arquivo — para conseguir ler, avaliar, evoluir e sustentar projetos reais com segurança.
 
 ## Success looks like
-- Abrir o BateNota e dizer, em voz alta, o que cada pasta grande faz e por que existe
-- Diante de um trecho gerado por IA, julgar se a mudança está na pasta certa e se o comportamento bate com a intenção
-- Pedir correções à IA com evidência (“está em X, deveria estar em Y / quebra regra Z”), em vez de aceitar código que “parece certo”
+- Explicar como o projeto funciona do XML/CSV até os relatórios, API FastAPI e workflow n8n
+- Justificar por que cada pasta de `batenota/` existe e como as dependências fluem entre elas
+- Identificar e explicar as boas práticas de engenharia aplicadas no código (imutabilidade, `Decimal`, injeção de dependência, segurança anti-XXE/XSS/path traversal, LGPD e isolamento de testes)
 
 ## Constraints
-- Partir do zero (sem base prévia em programação)
-- Ensinar **somente** o que não dá para delegar à IA: julgamento, mapa mental, intenção e verificação
-- Usar o BateNota real como laboratório; não inventar outro projeto paralelo
+- **Sem ensinar lógica de programação** (não focar em `if`, `for` ou `SE/ENTÃO` básico)
+- **Sem repetir explicações:** cada aula avança para um módulo/conceito novo
+- Ancorar sempre nos arquivos e decisões reais de `batenota/`
+- Comunicação e materiais em pt-BR
 
 ## Out of scope
-- Memorizar sintaxe Python, APIs ou “como digitar” o que a IA já escreve
-- Curso genérico de Clean Architecture desconectado deste repositório
-- Virar especialista fiscal/NF-e além do necessário para julgar o código deste projeto
+- Curso introdutório de lógica de programação ou sintaxe básica de Python
+- Refatorações não solicitadas no código de produção durante as aulas

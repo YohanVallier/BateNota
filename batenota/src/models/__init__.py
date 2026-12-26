@@ -1,14 +1,16 @@
-"""Modelos tipados públicos do BateNota (entrada fiscal, financeiro e resultado)."""
+"""Modelos tipados públicos do BateNota (entrada fiscal, financeiro e resultado).
+Public typed models for BateNota (tax invoice, financial entry, and result).
+"""
 
-from .financeiro import LancamentoFinanceiro
-from .nfe import ErroLeituraXml, NotaFiscal
-from .resultado import ItemConciliado, ResumoLote, StatusConciliacao
+from .financial import FinancialEntry
+from .nfe import Invoice, XmlReadError
+from .result import BatchSummary, ReconciledItem, ReconciliationStatus
 
 __all__ = [
-    "NotaFiscal",
-    "ErroLeituraXml",
-    "LancamentoFinanceiro",
-    "StatusConciliacao",
-    "ItemConciliado",
-    "ResumoLote",
+    "Invoice",
+    "XmlReadError",
+    "FinancialEntry",
+    "ReconciliationStatus",
+    "ReconciledItem",
+    "BatchSummary",
 ]
